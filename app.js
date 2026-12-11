@@ -1,5 +1,5 @@
 // 바다 날씨 — 낚시·캠핑·해루질 하기 좋은 날 + 물때표 달력. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -246,7 +246,7 @@ function render() {
   const label = (dt) => { const t = new Date(dt + 'T12:00:00+09:00'); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); return dt === today ? '오늘' : `${t.getMonth() + 1}/${t.getDate()}(${DOW[t.getDay()]})`; };
   const [ai, an] = ACTS[S.act];
   const hint = S.act === 'fish' ? `많은 낚시인이 <b>만조 앞뒤 1~2시간</b>처럼 물이 움직이는 때를 노립니다. 물때는 ${d.md ? esc(d.md.strength) : '-'}.`
-    : S.act === 'haeru' ? `${d.hw ? `가장 좋은 때: <b>간조 ${esc(d.hw.low.time)}</b> — ${d.hw.prevDay ? '전날 밤 ' : ''}${esc(d.hw.from)}쯤 들어가서 간조가 지나면 바로 나오세요.` : '해루질은 <b>간조 2시간 전</b>에 들어가서 간조가 지나면 나옵니다.'}<br>⚠️ 구명조끼·2명 이상·밀물 시간 확인. 마을어장·양식장은 채취 금지, 금어기·금지 크기를 지키세요.<br>🏊 물에 들어가 수영할 때는 해수욕장 개장 기간·안전요원이 있는 곳에서만, 이안류(바다 쪽으로 빠지는 물살)에 주의하세요.`
+    : S.act === 'haeru' ? `${d.hw ? `가장 좋은 때: <b>간조 ${esc(d.hw.low.time)}</b> — ${d.hw.prevDay ? '전날 밤 ' : ''}${esc(d.hw.from)}쯤 들어가서 간조가 지나면 바로 나오세요.` : '해루질은 <b>간조 2시간 전</b>에 들어가서 간조가 지나면 나옵니다.'}<br>⚠️ 구명조끼·2명 이상·밀물 시간 확인. 마을어장·양식장은 채취 금지, 금어기·금지 크기를 지키세요.${haeruRule(S.spot)}<br>🏊 물에 들어가 수영할 때는 해수욕장 개장 기간·안전요원이 있는 곳에서만, 이안류(바다 쪽으로 빠지는 물살)에 주의하세요.`
     : S.act === 'camp' ? `해 뜨는 시각 ${esc(d.sunrise)} · 해 지는 시각 ${esc(d.sunset)} · 밤 최저 ${f0(d.tmin)}℃`
       : '';
   v.innerHTML = `
@@ -349,6 +349,15 @@ function renderCal(v) {
   v.querySelector('[data-ct]').onclick = () => { calYM = t.slice(0, 7); calSel = t; renderCal(v); };
 }
 
+// 장소별 해루질 주의 (조사: 강원 조례·제주 마을어장 야간 금지·체험장 유료 등)
+function haeruRule(sp) {
+  const out = [];
+  if (sp.t) out.push('ℹ️ ' + esc(sp.t));
+  else if (sp.g === '제주' || (sp.lat < 33.6 && sp.lon > 126.1 && sp.lon < 127)) out.push('ℹ️ 제주는 마을어장 야간 해루질 금지 — 개방어장만 가능해요');
+  else if (sp.lat > 37.05 && sp.lon > 128.3) out.push('ℹ️ 강원 조례: 마을어장의 정착성 수산물(전복·해삼·소라 등) 채취 제한');
+  return out.length ? '<br>' + out.join('<br>') : '';
+}
+
 // ── 장소 고르기 ──
 function openPicker() {
   const p = $('#picker');
@@ -357,19 +366,53 @@ function openPicker() {
     <button class="btn primary block" data-geo>📍 지금 내 위치</button>
     <form id="gf" class="sbox"><input id="gq" placeholder="바다 이름 찾기 (예: 대부도, 애월)"><button class="btn">찾기</button></form>
     <div id="gres"></div>
-    ${groups.map((g) => `<div class="pg">${g}</div><div class="pl">${SPOTS.filter((s) => s.g === g).map((s) => `<button data-spot="${esc(s.n)}" class="${s.n === S.spot.n ? 'on' : ''}">${esc(s.n)}</button>`).join('')}</div>`).join('')}`;
+    <label class="honly"><input type="checkbox" id="honly"> 🦀 해루질 장소만 보기 (105곳)</label>
+    ${groups.map((g) => `<div class="pg">${g}</div><div class="pl">${SPOTS.filter((s) => s.g === g).map((s) => `<button data-spot="${esc(s.n)}" class="${s.n === S.spot.n ? 'on' : ''}">${s.h ? '🦀 ' : ''}${esc(s.n)}</button>`).join('')}</div>`).join('')}`;
   p.hidden = false;
   const pick = (s) => { S.spot = s; save(); p.hidden = true; data = null; sel = null; refresh(); };
   p.querySelector('[data-close]').onclick = () => (p.hidden = true);
   p.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => pick(SPOTS.find((s) => s.n === b.dataset.spot))));
   // 글자를 넣는 대로 아래 목록에서 바로 걸러 보여 주기
-  $('#gq').oninput = () => { const q = $('#gq').value.trim().replace(/\s/g, ''); p.querySelectorAll('.pl').forEach((pl) => { let n = 0; pl.querySelectorAll('[data-spot]').forEach((b) => { const ok = !q || b.dataset.spot.replace(/\s/g, '').includes(q); b.hidden = !ok; if (ok) n++; }); pl.hidden = !n; pl.previousElementSibling.hidden = !n; }); };
-  const seaOf = (lat, lon) => (lon < 126.65 && lat > 34.45 ? 7 : 8);
+  $('#honly').onchange = () => $('#gq').oninput();
+  $('#gq').oninput = () => { const q = $('#gq').value.trim().replace(/\s/g, ''); const ho = $('#honly').checked; p.querySelectorAll('.pl').forEach((pl) => { let n = 0; pl.querySelectorAll('[data-spot]').forEach((b) => { const sp = SPOTS.find((x) => x.n === b.dataset.spot); const ok = (!q || b.dataset.spot.replace(/\s/g, '').includes(q)) && (!ho || (sp && sp.h)); b.hidden = !ok; if (ok) n++; }); pl.hidden = !n; pl.previousElementSibling.hidden = !n; }); };
+  const seaOf = (lat, lon) => ((lat >= 34.6 && lon < 127.0) || (lat >= 34.1 && lat < 34.6 && lon < 126.45) ? 7 : 8); // 서해(7물때식): 경기·충남·전북·전남 서쪽 바다
+  // 지금 내 위치: 지역 이름(동·읍·면)을 찾아 보여 주고, 가까운 바다 장소도 함께 보여 줌
+  const kmTo = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+  const shortProv = (x) => { const m = { 전라남: '전남', 전라북: '전북', 전북: '전북', 경상남: '경남', 경상북: '경북', 충청남: '충남', 충청북: '충북' }; const t = x.replace(/특별자치도|특별자치시|광역시|특별시|도$/, ''); return m[t] || t; };
+  async function placeName(lat, lon) {
+    try {
+      const j = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ko`);
+      const prov = shortProv(j.principalSubdivision || '');
+      const adm = ((j.localityInfo || {}).administrative || []);
+      const lv = (n) => (adm.find((x) => x.adminLevel === n) || {}).name;
+      const parts = [prov, lv(6) || j.city, lv(8) || j.locality].filter((x, i, arr) => x && arr.indexOf(x) === i && !/대한민국/.test(x)).filter((x, i, arr) => !(i === 0 && arr[1] && arr[1].startsWith(x)));
+      if (parts.length) return parts.join(' ');
+    } catch (e) {}
+    try {
+      const j = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=ko&zoom=14`);
+      const a = j.address || {};
+      const parts = [shortProv(a.province || a.state || ''), a.city || a.county, a.borough, a.suburb || a.town || a.village].filter(Boolean);
+      if (parts.length) return parts.join(' ');
+    } catch (e) {}
+    return '';
+  }
   p.querySelector('[data-geo]').onclick = () => {
     if (!navigator.geolocation) return toast('위치를 쓸 수 없는 기기예요');
-    toast('위치를 찾는 중…');
-    navigator.geolocation.getCurrentPosition((pos) => { const { latitude: lat, longitude: lon } = pos.coords; pick({ g: '내 위치', n: '내 위치', lat: +lat.toFixed(3), lon: +lon.toFixed(3), sea: seaOf(lat, lon) }); },
-      () => toast('위치 사용을 허락해 주세요'), { timeout: 10000 });
+    const out = $('#gres'); out.innerHTML = '<div class="muted">📍 위치를 찾는 중…</div>';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
+      out.innerHTML = '<div class="muted">📍 지역 이름을 찾는 중…</div>';
+      const name = await placeName(lat, lon);
+      const near = SPOTS.map((s) => ({ s, km: kmTo({ lat, lon }, s) })).sort((a, b) => a.km - b.km).slice(0, 6);
+      const me = { g: '내 위치', n: name ? `내 위치 (${name})` : '내 위치', lat, lon, sea: seaOf(lat, lon) };
+      const inland = near[0].km > 12;
+      out.innerHTML = `<div class="geobox"><div><b>📍 ${esc(name || '지역 이름을 못 찾았어요')}</b><div class="muted small">${lat}, ${lon}${inland ? ' · 바다에서 먼 곳이에요' : ''}</div></div>
+        <button class="btn primary" data-me>이 위치로 보기</button></div>
+        <div class="pg">가까운 바다 (${inland ? '해루질·바다 점수는 아래 장소를 고르세요' : '가까운 순'})</div>
+        <div class="pl">${near.map((x, i) => `<button data-near="${i}">${esc(x.s.n)} <small>${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)}km</small></button>`).join('')}</div>`;
+      out.querySelector('[data-me]').onclick = () => pick(me);
+      out.querySelectorAll('[data-near]').forEach((b) => (b.onclick = () => pick(near[+b.dataset.near].s)));
+    }, () => { out.innerHTML = ''; toast('위치 사용을 허락해 주세요'); }, { timeout: 10000, enableHighAccuracy: true });
   };
   $('#gf').onsubmit = async (e) => {
     e.preventDefault(); const q = $('#gq').value.trim(); if (!q) return;
