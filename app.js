@@ -1,5 +1,5 @@
-// 물때·바다 날씨 — 낚시·캠핑·바다수영 하기 좋은 날. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.0.1';
+// 물때·바다 날씨 — 낚시·캠핑·바다수영·해루질 하기 좋은 날. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
+const APP_VERSION = '1.1.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,8 +34,8 @@ function mulddae(lday, sea) {
 async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error('응답 ' + r.status); const j = await r.json(); if (j.error) throw new Error(j.reason || '오류'); return j; }
 async function load(spot) {
   const q = `latitude=${spot.lat}&longitude=${spot.lon}&timezone=Asia%2FSeoul`;
-  const fUrl = `https://api.open-meteo.com/v1/forecast?${q}&forecast_days=7&wind_speed_unit=ms&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset`;
-  const mUrl = `https://marine-api.open-meteo.com/v1/marine?${q}&forecast_days=7&past_days=1&hourly=wave_height,wave_period,swell_wave_height,sea_surface_temperature,sea_level_height_msl`;
+  const fUrl = `https://api.open-meteo.com/v1/forecast?${q}&forecast_days=7&wind_speed_unit=ms&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset`;
+  const mUrl = `https://marine-api.open-meteo.com/v1/marine?${q}&forecast_days=7&past_days=1&hourly=wave_height,wave_period,swell_wave_height,sea_surface_temperature,sea_level_height_msl,ocean_current_velocity`;
   const [f, m] = await Promise.all([getJSON(fUrl), getJSON(mUrl).catch(() => null)]);
   return { f, m, at: Date.now() };
 }
@@ -77,9 +77,42 @@ function tides(data, date) {
     const den = a - 2 * b + c; const off = den ? (a - c) / (2 * den) : 0; const h = b - ((a - c) * off) / 4;
     const when = new Date(t[i] + ':00+09:00'); when.setMinutes(when.getMinutes() + Math.round(off * 60));
     const ds = when.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
-    if (ds === date) out.push({ type: hi ? '만조' : '간조', time: when.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }), h: Math.round(h * 100) / 100 });
+    if (ds === date) out.push({ type: hi ? '만조' : '간조', time: when.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }), h: Math.round(h * 100) / 100, ms: when.getTime() });
   }
   return out;
+}
+
+// ── 해루질: 간조 2시간 전 ~ 간조 1시간 뒤를 '물 빠진 시간'으로 보고 그때의 파고·바람·조류를 봄 ──
+// 기준: 해루질넷(간조 2시간 전 진입, 물 많이 빠지는 날), 산장보더(바람 5m/s 이상 매우 나쁨, 2~3m/s 이하 아주 좋음)
+const hourCache = new WeakMap();
+function hourMap(dt) {
+  if (hourCache.has(dt)) return hourCache.get(dt);
+  const map = new Map(), f = dt.f.hourly, m = dt.m && dt.m.hourly;
+  f.time.forEach((t, i) => map.set(t, { t, temp: f.temperature_2m[i], pop: f.precipitation_probability[i], code: f.weather_code[i], wind: f.wind_speed_10m[i], gust: f.wind_gusts_10m[i], vis: f.visibility ? f.visibility[i] : null }));
+  if (m) m.time.forEach((t, i) => { const o = map.get(t) || { t }; o.wave = m.wave_height ? m.wave_height[i] : null; o.cur = m.ocean_current_velocity ? m.ocean_current_velocity[i] : null; map.set(t, o); });
+  hourCache.set(dt, map); return map;
+}
+const hourKey = (ms) => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 13).replace(' ', 'T') + ':00';
+const hm = (ms) => new Date(ms).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+const cms = (kmh) => Math.round((kmh / 3.6) * 100); // km/h → cm/s
+function haeruWindow(dt, low) {
+  const map = hourMap(dt), hs = [];
+  for (let k = -2; k <= 1; k++) { const o = map.get(hourKey(low.ms + k * 3600e3)); if (o) hs.push(o); }
+  const vals = (k) => hs.map((x) => x[k]).filter((v) => v != null);
+  const mx = (k) => { const v = vals(k); return v.length ? Math.max(...v) : null; };
+  const mn = (k) => { const v = vals(k); return v.length ? Math.min(...v) : null; };
+  const av = (k) => { const v = vals(k); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const dayOf = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const w = { low, prevDay: dayOf(low.ms - 2 * 3600e3) !== dayOf(low.ms), from: hm(low.ms - 2 * 3600e3), to: hm(low.ms + 3600e3), wave: mx('wave'), wind: mx('wind'), cur: av('cur'), vis: mn('vis'), pop: mx('pop'), temp: mn('temp'), fog: hs.some((x) => x.code === 45 || x.code === 48) };
+  let p = 0; const r = [];
+  const minus = (n, why) => { p += n; r.push(why); };
+  if (w.wave != null) { if (w.wave > 1.0) minus(60, `🌊 파고 ${w.wave.toFixed(1)}m — 위험, 들어가지 마세요`); else if (w.wave > 0.6) minus(35, `🌊 파고 ${w.wave.toFixed(1)}m — 높음, 물이 일렁이고 탁해요`); else if (w.wave > 0.3) minus(15, `🌊 파고 ${w.wave.toFixed(1)}m — 약간 있음`); }
+  if (w.wind != null) { if (w.wind >= 8) minus(50, `💨 바람 ${f0(w.wind)}m/s — 위험`); else if (w.wind >= 5) minus(30, `💨 바람 ${f0(w.wind)}m/s — 셈, 물이 일렁여 바닥이 잘 안 보여요`); else if (w.wind >= 3) minus(10, `💨 바람 ${f0(w.wind)}m/s — 조금 있음`); }
+  if (w.cur != null) { if (w.cur >= 3.5) minus(25, `🌀 조류 약 ${cms(w.cur)}cm/s — 빠름, 밀물이 빨리 들어와요`); else if (w.cur >= 2.5) minus(10, `🌀 조류 약 ${cms(w.cur)}cm/s — 조금 빠름`); }
+  if (w.fog || (w.vis != null && w.vis < 1000)) minus(25, `🌫 안개${w.vis != null ? ` (보이는 거리 ${w.vis < 1000 ? Math.round(w.vis) + 'm' : (w.vis / 1000).toFixed(1) + 'km'})` : ''} — 길 잃을 위험`);
+  if (w.pop >= 60) minus(15, `☔ 비 올 확률 ${w.pop}%`);
+  if (w.temp != null && w.temp < 0) minus(15, `🥶 ${w.temp.toFixed(1)}℃ 영하 — 방수복·장갑 필요`);
+  return Object.assign(w, { p, r, s: Math.max(0, 100 - p) });
 }
 
 // ── 점수(100점에서 빼기) ──
@@ -87,8 +120,30 @@ function score(act, d, hasSea) {
   const r = []; let s = 100;
   const minus = (n, why) => { s -= n; r.push(why); };
   if (d.thunder) minus(act === 'swim' ? 80 : 50, '⛈ 천둥 번개 예보');
-  if (act !== 'camp' && !hasSea) r.push('ℹ️ 이 위치는 바다 자료가 없어요 (내륙)');
-  if (act === 'fish') {
+  if (act !== 'camp' && act !== 'haeru' && !hasSea) r.push('ℹ️ 이 위치는 바다 자료가 없어요 (내륙)');
+  if (act === 'haeru') {
+    if (!hasSea) minus(100, '🏞 바다가 아닌 곳이라 해루질 점수를 낼 수 없어요');
+    else {
+      // 1) 물이 얼마나 빠지나: 물때 + 그날 바다 높이 차이
+      if (d.md) {
+        if (d.md.strength.startsWith('조금')) minus(30, `🌙 ${d.md.name}(조금) — 물이 덜 빠져요`);
+        else if (d.md.strength.startsWith('중간')) minus(10, `🌗 ${d.md.name} — 물이 보통으로 빠져요`);
+        else r.push(`🌕 ${d.md.name}(사리) — 물이 많이 빠져 좋아요. 대신 밀물이 빨라요`);
+      }
+      const hv = d.tides.map((t) => t.h);
+      const range = hv.length >= 2 ? Math.max(...hv) - Math.min(...hv) : null;
+      d.range = range;
+      if (range != null && range < 1.0) minus(20, `📏 만조·간조 높이 차이 ${range.toFixed(1)}m — 작아서 갯벌이 덜 드러나요`);
+      // 2) 그날 간조 중 가장 나은 때의 파고·바람·조류
+      const lows = d.tides.filter((t) => t.type === '간조');
+      if (!lows.length) minus(40, '이날은 간조 자료가 없어요');
+      else {
+        d.hws = lows.map((t) => haeruWindow(data, t));
+        const w = d.hws.slice().sort((a, b) => a.p - b.p || a.low.h - b.low.h)[0];
+        d.hw = w; s -= w.p; r.push(...w.r.map((x) => `${x} (간조 ${w.low.time} 앞뒤)`));
+      }
+    }
+  } else if (act === 'fish') {
     if (d.wave != null) { if (d.wave > 1.5) minus(60, `🌊 파도 ${d.wave.toFixed(1)}m — 위험`); else if (d.wave > 1.0) minus(30, `🌊 파도 ${d.wave.toFixed(1)}m — 높음`); else if (d.wave > 0.5) minus(10, `🌊 파도 ${d.wave.toFixed(1)}m — 약간 있음`); }
     if (d.wind > 11) minus(60, `💨 바람 ${f0(d.wind)}m/s — 위험`); else if (d.wind > 8) minus(35, `💨 바람 ${f0(d.wind)}m/s — 강함`); else if (d.wind > 5) minus(15, `💨 바람 ${f0(d.wind)}m/s — 조금 셈`);
     if (d.pop >= 70) minus(25, `☔ 비 올 확률 ${d.pop}%`); else if (d.pop >= 40) minus(10, `☔ 비 올 확률 ${d.pop}%`);
@@ -113,7 +168,7 @@ function score(act, d, hasSea) {
   return { s, lv, txt: { good: '좋음', mid: '보통', bad: '나쁨' }[lv], r };
 }
 
-const ACTS = { fish: ['🎣', '낚시'], camp: ['⛺', '캠핑'], swim: ['🏊', '바다수영'] };
+const ACTS = { fish: ['🎣', '낚시'], camp: ['⛺', '캠핑'], swim: ['🏊', '바다수영'], haeru: ['🦀', '해루질'] };
 let data = null, sel = null, busy = false;
 
 async function refresh(force) {
@@ -144,13 +199,14 @@ function render() {
   $('#spotName').textContent = S.spot.n;
   if (!data) { v.innerHTML = `<div class="card center">${busy ? '⏳ 예보를 받는 중…' : '예보가 없어요. 🔄 눌러 주세요'}</div>`; return; }
   const hasSea = !!(data.m && data.m.hourly && data.m.hourly.wave_height && data.m.hourly.wave_height.some((x) => x != null));
-  const days = data.f.daily.time.map((dt) => { const d = dayStats(data, dt); d.sc = score(S.act, d, hasSea); const l = lunar(dt); d.lunar = l; d.md = mulddae(l && l.d, S.spot.sea); return d; });
+  const days = data.f.daily.time.map((dt) => { const d = dayStats(data, dt); const l = lunar(dt); d.lunar = l; d.md = mulddae(l && l.d, S.spot.sea); d.sc = score(S.act, d, hasSea); return d; });
   if (!sel || !days.some((d) => d.date === sel)) sel = days[0].date;
   const best = days.slice().sort((a, b) => b.sc.s - a.sc.s)[0];
   const d = days.find((x) => x.date === sel);
   const label = (dt) => { const t = new Date(dt + 'T12:00:00+09:00'); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); return dt === today ? '오늘' : `${t.getMonth() + 1}/${t.getDate()}(${DOW[t.getDay()]})`; };
   const [ai, an] = ACTS[S.act];
   const hint = S.act === 'fish' ? `많은 낚시인이 <b>만조 앞뒤 1~2시간</b>처럼 물이 움직이는 때를 노립니다. 물때는 ${d.md ? esc(d.md.strength) : '-'}.`
+    : S.act === 'haeru' ? `${d.hw ? `가장 좋은 때: <b>간조 ${esc(d.hw.low.time)}</b> — ${d.hw.prevDay ? '전날 밤 ' : ''}${esc(d.hw.from)}쯤 들어가서 간조가 지나면 바로 나오세요.` : '해루질은 <b>간조 2시간 전</b>에 들어가서 간조가 지나면 나옵니다.'}<br>⚠️ 구명조끼·2명 이상·밀물 시간 확인. 마을어장·양식장은 채취 금지, 금어기·금지 크기를 지키세요.`
     : S.act === 'camp' ? `해 뜨는 시각 ${esc(d.sunrise)} · 해 지는 시각 ${esc(d.sunset)} · 밤 최저 ${f0(d.tmin)}℃`
       : `해수욕장 <b>개장 기간·안전요원이 있는 곳</b>에서만 들어가세요. 파도가 낮아도 이안류(바다 쪽으로 빠지는 물살)에 주의하세요.`;
   v.innerHTML = `
@@ -168,6 +224,10 @@ function render() {
       ${d.sc.r.length ? `<ul class="why">${d.sc.r.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="why ok">👍 ${an} 하기 좋은 날씨예요</div>`}
       <div class="hint">${hint}</div>
     </div>
+    ${S.act === 'haeru' && d.hws && d.hws.length ? `<div class="card"><h2>🦀 해루질 시간 (간조별)</h2>
+      ${d.hws.map((w) => { const lv = w.s >= 75 ? 'good' : w.s >= 50 ? 'mid' : 'bad'; return `<div class="hwin"><div><b>간조 ${esc(w.low.time)}</b><span>${w.prevDay ? '전날 ' : ''}${esc(w.from)} ~ ${esc(w.to)} · 물 높이 ${w.low.h > 0 ? '+' : ''}${w.low.h.toFixed(2)}m</span></div><div class="badge ${lv}">${{ good: '좋음', mid: '보통', bad: '나쁨' }[lv]}</div>
+        <div class="hvals"><span>🌊 파고 ${w.wave != null ? w.wave.toFixed(1) + 'm' : '-'}</span><span>💨 바람 ${w.wind != null ? w.wind.toFixed(1) + 'm/s' : '-'}</span><span>🌀 조류 ${w.cur != null ? '약 ' + cms(w.cur) + 'cm/s' : '-'}</span></div></div>`; }).join('')}
+      <div class="muted small">점수가 깎이는 기준: 파고 0.3m · 바람 3m/s · 조류 약 70cm/s를 넘을 때(높을수록 많이). 시간대 점수에는 물때(사리·조금)가 빠져 있어요.${d.range != null ? ` 이날 만조·간조 높이 차이 약 ${d.range.toFixed(1)}m.` : ''} 조류·바다 높이는 예보 모델 값이라 실제와 다를 수 있어요.</div></div>` : ''}
     ${hasSea ? `<div class="card"><h2>🌊 물때 · 만조/간조</h2>
       ${d.md ? `<div class="mul"><div><b>${esc(d.md.name)}</b><span>물때 (${S.spot.sea === 7 ? '서해 7물때식' : '남·동해 8물때식'})</span></div><div><b>${esc(d.md.strength.split(' ')[0])}</b><span>${esc((d.md.strength.match(/\((.*)\)/) || [])[1] || '')}</span></div></div>` : ''}
       ${d.tides.length ? `<div class="tides">${d.tides.map((t) => `<div class="${t.type === '만조' ? 'hi' : 'lo'}"><span>${t.type}</span><b>${t.time}</b><small>${t.h > 0 ? '+' : ''}${t.h.toFixed(2)}m</small></div>`).join('')}</div>${tideSvg(d)}
