@@ -1,0 +1,236 @@
+// 물때·바다 날씨 — 낚시·캠핑·바다수영 하기 좋은 날. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
+const APP_VERSION = '1.0.0';
+const KEY = 'sea-day-state';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = (() => { try { return Object.assign({ spot: null, act: 'fish', cache: {} }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { spot: null, act: 'fish', cache: {} }; } })();
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+if (!S.spot) S.spot = SPOTS.find((s) => s.n === '부산 해운대');
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
+
+// ── 날씨 그림 ──
+const WMO = { 0: ['☀️', '맑음'], 1: ['🌤', '대체로 맑음'], 2: ['⛅', '구름 조금'], 3: ['☁️', '흐림'], 45: ['🌫', '안개'], 48: ['🌫', '안개'], 51: ['🌦', '약한 이슬비'], 53: ['🌦', '이슬비'], 55: ['🌧', '이슬비'], 56: ['🌧', '어는 비'], 57: ['🌧', '어는 비'], 61: ['🌦', '약한 비'], 63: ['🌧', '비'], 65: ['🌧', '강한 비'], 66: ['🌧', '어는 비'], 67: ['🌧', '어는 비'], 71: ['🌨', '약한 눈'], 73: ['🌨', '눈'], 75: ['❄️', '많은 눈'], 77: ['🌨', '싸락눈'], 80: ['🌦', '소나기'], 81: ['🌧', '소나기'], 82: ['⛈', '강한 소나기'], 85: ['🌨', '눈 소나기'], 86: ['❄️', '강한 눈 소나기'], 95: ['⛈', '천둥 번개'], 96: ['⛈', '천둥·우박'], 99: ['⛈', '천둥·우박'] };
+const wmo = (c) => WMO[c] || ['🌡', '-'];
+const f0 = (v) => String(Math.round(v) || 0);
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+// ── 물때(음력) ──
+const lunarFmt = (() => { try { return new Intl.DateTimeFormat('ko-KR-u-ca-dangi', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); } catch (e) { return null; } })();
+function lunar(dateStr) {
+  if (!lunarFmt) return null;
+  const p = lunarFmt.formatToParts(new Date(dateStr + 'T12:00:00+09:00'));
+  const m = +(p.find((x) => x.type === 'month') || {}).value, d = +(p.find((x) => x.type === 'day') || {}).value;
+  return m && d ? { m, d } : null;
+}
+// 7물때식(서해): 음력 10일=1물 … 22일=13물, 23일=조금, 24일=무시 (1일=7물) / 8물때식(남·동해): 9일=1물 … 22일=14물, 23일=조금 (1일=8물)
+function mulddae(lday, sea) {
+  if (!lday) return null;
+  if (sea === 7) { const k = (((lday - 10) % 15) + 15) % 15; const name = k <= 12 ? (k + 1) + '물' : k === 13 ? '조금' : '무시'; const strong = k >= 5 && k <= 7, weak = k >= 13 || k <= 0; return { name, strength: strong ? '사리 (물살 셈)' : weak ? '조금 (물살 약함)' : '중간 물' }; }
+  const k = (((lday - 9) % 15) + 15) % 15; const name = k <= 13 ? (k + 1) + '물' : '조금'; const strong = k >= 6 && k <= 8, weak = k === 14 || k === 0; return { name, strength: strong ? '사리 (물살 셈)' : weak ? '조금 (물살 약함)' : '중간 물' };
+}
+
+// ── 자료 받기 ──
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error('응답 ' + r.status); const j = await r.json(); if (j.error) throw new Error(j.reason || '오류'); return j; }
+async function load(spot) {
+  const q = `latitude=${spot.lat}&longitude=${spot.lon}&timezone=Asia%2FSeoul`;
+  const fUrl = `https://api.open-meteo.com/v1/forecast?${q}&forecast_days=7&wind_speed_unit=ms&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset`;
+  const mUrl = `https://marine-api.open-meteo.com/v1/marine?${q}&forecast_days=7&past_days=1&hourly=wave_height,wave_period,swell_wave_height,sea_surface_temperature,sea_level_height_msl`;
+  const [f, m] = await Promise.all([getJSON(fUrl), getJSON(mUrl).catch(() => null)]);
+  return { f, m, at: Date.now() };
+}
+
+// ── 하루 정리 ──
+function dayStats(data, date) {
+  const f = data.f, m = data.m;
+  const di = f.daily.time.indexOf(date);
+  const hrs = [];
+  f.hourly.time.forEach((t, i) => { if (t.startsWith(date)) hrs.push({ t, h: +t.slice(11, 13), temp: f.hourly.temperature_2m[i], pop: f.hourly.precipitation_probability[i], rain: f.hourly.precipitation[i], code: f.hourly.weather_code[i], wind: f.hourly.wind_speed_10m[i], gust: f.hourly.wind_gusts_10m[i], uv: f.hourly.uv_index[i] }); });
+  if (m && m.hourly) {
+    const idx = new Map(m.hourly.time.map((t, i) => [t, i]));
+    hrs.forEach((x) => { const i = idx.get(x.t); if (i != null) { x.wave = m.hourly.wave_height[i]; x.period = m.hourly.wave_period[i]; x.sst = m.hourly.sea_surface_temperature[i]; x.lvl = m.hourly.sea_level_height_msl[i]; } });
+  }
+  const day = hrs.filter((x) => x.h >= 6 && x.h <= 19);
+  const max = (a, k) => { const v = a.map((x) => x[k]).filter((v) => v != null); return v.length ? Math.max(...v) : null; };
+  const avg = (a, k) => { const v = a.map((x) => x[k]).filter((v) => v != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+  const codes = day.map((x) => x.code);
+  return {
+    date, hrs,
+    code: f.daily.weather_code[di], tmax: f.daily.temperature_2m_max[di], tmin: f.daily.temperature_2m_min[di],
+    pop: f.daily.precipitation_probability_max[di], rain: f.daily.precipitation_sum[di],
+    wind: max(day, 'wind') ?? f.daily.wind_speed_10m_max[di], gust: max(day, 'gust') ?? f.daily.wind_gusts_10m_max[di],
+    uv: f.daily.uv_index_max[di], sunrise: (f.daily.sunrise[di] || '').slice(11), sunset: (f.daily.sunset[di] || '').slice(11),
+    wave: max(day, 'wave'), sst: avg(hrs, 'sst'), thunder: codes.some((c) => c >= 95),
+    tides: tides(data, date),
+  };
+}
+
+// 바다 높이(시간별)에서 만조·간조 찾기 — 앞뒤 값으로 분 단위까지 맞춤
+function tides(data, date) {
+  const m = data.m; if (!m || !m.hourly || !m.hourly.sea_level_height_msl) return [];
+  const t = m.hourly.time, v = m.hourly.sea_level_height_msl, out = [];
+  for (let i = 1; i < v.length - 1; i++) {
+    const a = v[i - 1], b = v[i], c = v[i + 1];
+    if (a == null || b == null || c == null) continue;
+    const hi = b >= a && b > c, lo = b <= a && b < c;
+    if (!hi && !lo) continue;
+    const den = a - 2 * b + c; const off = den ? (a - c) / (2 * den) : 0; const h = b - ((a - c) * off) / 4;
+    const when = new Date(t[i] + ':00+09:00'); when.setMinutes(when.getMinutes() + Math.round(off * 60));
+    const ds = when.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    if (ds === date) out.push({ type: hi ? '만조' : '간조', time: when.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }), h: Math.round(h * 100) / 100 });
+  }
+  return out;
+}
+
+// ── 점수(100점에서 빼기) ──
+function score(act, d, hasSea) {
+  const r = []; let s = 100;
+  const minus = (n, why) => { s -= n; r.push(why); };
+  if (d.thunder) minus(act === 'swim' ? 80 : 50, '⛈ 천둥 번개 예보');
+  if (act !== 'camp' && !hasSea) r.push('ℹ️ 이 위치는 바다 자료가 없어요 (내륙)');
+  if (act === 'fish') {
+    if (d.wave != null) { if (d.wave > 1.5) minus(60, `🌊 파도 ${d.wave.toFixed(1)}m — 위험`); else if (d.wave > 1.0) minus(30, `🌊 파도 ${d.wave.toFixed(1)}m — 높음`); else if (d.wave > 0.5) minus(10, `🌊 파도 ${d.wave.toFixed(1)}m — 약간 있음`); }
+    if (d.wind > 11) minus(60, `💨 바람 ${f0(d.wind)}m/s — 위험`); else if (d.wind > 8) minus(35, `💨 바람 ${f0(d.wind)}m/s — 강함`); else if (d.wind > 5) minus(15, `💨 바람 ${f0(d.wind)}m/s — 조금 셈`);
+    if (d.pop >= 70) minus(25, `☔ 비 올 확률 ${d.pop}%`); else if (d.pop >= 40) minus(10, `☔ 비 올 확률 ${d.pop}%`);
+    if (d.tmax < 0) minus(15, `🥶 낮 최고 ${f0(d.tmax)}℃`); else if (d.tmin < -5) minus(10, `🥶 아침 ${f0(d.tmin)}℃`);
+  } else if (act === 'camp') {
+    if (d.pop >= 60) minus(40, `☔ 비 올 확률 ${d.pop}%`); else if (d.pop >= 30) minus(15, `☔ 비 올 확률 ${d.pop}%`);
+    if (d.rain >= 5) minus(20, `🌧 비 ${f0(d.rain)}mm`);
+    if (d.wind >= 10) minus(40, `💨 바람 ${f0(d.wind)}m/s — 텐트 위험`); else if (d.wind >= 7) minus(20, `💨 바람 ${f0(d.wind)}m/s — 셈`);
+    if (d.gust >= 14) minus(20, `💨 돌풍 ${f0(d.gust)}m/s`);
+    if (d.tmin < 0) minus(25, `🥶 밤 ${d.tmin.toFixed(1)}℃ — 영하, 난방 필수`); else if (d.tmin < 5) minus(10, `🥶 밤 ${f0(d.tmin)}℃ — 쌀쌀`);
+    if (d.tmax >= 33) minus(25, `🥵 낮 ${f0(d.tmax)}℃ — 폭염`); else if (d.tmax >= 30) minus(10, `🥵 낮 ${f0(d.tmax)}℃ — 더움`);
+  } else {
+    if (d.wave != null) { if (d.wave > 1.2) minus(80, `🌊 파도 ${d.wave.toFixed(1)}m — 수영 금지 수준`); else if (d.wave > 0.8) minus(45, `🌊 파도 ${d.wave.toFixed(1)}m — 높음`); else if (d.wave > 0.5) minus(20, `🌊 파도 ${d.wave.toFixed(1)}m — 약간 있음`); }
+    if (d.sst != null) { if (d.sst < 16) minus(80, `🌡 물 ${f0(d.sst)}℃ — 너무 차가움`); else if (d.sst < 20) minus(60, `🌡 물 ${f0(d.sst)}℃ — 차가움(슈트 필요)`); else if (d.sst < 22) minus(30, `🌡 물 ${f0(d.sst)}℃ — 조금 차가움`); else if (d.sst < 24) minus(10, `🌡 물 ${f0(d.sst)}℃ — 시원함`); }
+    if (d.tmax < 20) minus(40, `🥶 낮 ${f0(d.tmax)}℃ — 추움`); else if (d.tmax < 24) minus(25, `🥶 낮 ${f0(d.tmax)}℃ — 쌀쌀`); else if (d.tmax < 27) minus(10, `낮 ${f0(d.tmax)}℃`);
+    if (d.wind >= 8) minus(30, `💨 바람 ${f0(d.wind)}m/s — 셈`); else if (d.wind >= 5) minus(10, `💨 바람 ${f0(d.wind)}m/s`);
+    if (d.pop >= 60) minus(20, `☔ 비 올 확률 ${d.pop}%`);
+    if (d.uv >= 8) r.push(`☀️ 자외선 매우 강함(${f0(d.uv)}) — 선크림·래시가드`);
+  }
+  s = Math.max(0, Math.round(s));
+  const lv = s >= 75 ? 'good' : s >= 50 ? 'mid' : 'bad';
+  return { s, lv, txt: { good: '좋음', mid: '보통', bad: '나쁨' }[lv], r };
+}
+
+const ACTS = { fish: ['🎣', '낚시'], camp: ['⛺', '캠핑'], swim: ['🏊', '바다수영'] };
+let data = null, sel = null, busy = false;
+
+async function refresh(force) {
+  const key = S.spot.lat.toFixed(3) + ',' + S.spot.lon.toFixed(3);
+  const c = S.cache[key];
+  if (!force && c && Date.now() - c.at < 30 * 60 * 1000) { data = c; render(); return; }
+  busy = true; render();
+  try { data = await load(S.spot); S.cache = { [key]: data }; save(); }
+  catch (e) { if (c) { data = c; toast('인터넷이 안 돼서 저장된 예보를 보여 드려요'); } else toast('예보를 받지 못했어요: ' + e.message); }
+  busy = false; render();
+}
+
+function tideSvg(d) {
+  const pts = d.hrs.filter((x) => x.lvl != null);
+  if (pts.length < 4) return '';
+  const vs = pts.map((x) => x.lvl), lo = Math.min(...vs), hi = Math.max(...vs), W = 340, H = 110, pad = 14;
+  const X = (h) => pad + (h / 23) * (W - pad * 2), Y = (v) => H - pad - ((v - lo) / (hi - lo || 1)) * (H - pad * 2);
+  const path = pts.map((x, i) => (i ? 'L' : 'M') + X(x.h).toFixed(1) + ',' + Y(x.lvl).toFixed(1)).join(' ');
+  const marks = d.tides.map((t) => { const [hh, mm] = t.time.split(':').map(Number); const x = X(hh + mm / 60), y = Y(t.h); return `<circle cx="${x}" cy="${y}" r="4" fill="${t.type === '만조' ? '#0369a1' : '#f97316'}"/><text x="${x}" y="${t.type === '만조' ? y - 8 : y + 16}" text-anchor="middle" font-size="11" fill="#334155">${t.time}</text>`; }).join('');
+  const nowH = new Date().getHours() + new Date().getMinutes() / 60;
+  const isToday = d.date === new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  return `<svg viewBox="0 0 ${W} ${H}" class="tide"><path d="${path} L${X(pts[pts.length - 1].h)},${H - pad} L${X(pts[0].h)},${H - pad} Z" fill="#bae6fd" opacity=".6"/><path d="${path}" fill="none" stroke="#0284c7" stroke-width="2.5"/>${isToday ? `<line x1="${X(nowH)}" x2="${X(nowH)}" y1="6" y2="${H - pad}" stroke="#ef4444" stroke-dasharray="3 3"/>` : ''}${marks}<text x="${pad}" y="${H - 1}" font-size="10" fill="#94a3b8">0시</text><text x="${W / 2}" y="${H - 1}" font-size="10" fill="#94a3b8" text-anchor="middle">12시</text><text x="${W - pad}" y="${H - 1}" font-size="10" fill="#94a3b8" text-anchor="end">24시</text></svg>`;
+}
+
+function render() {
+  const v = $('#view');
+  document.querySelectorAll('.acts button').forEach((b) => b.classList.toggle('on', b.dataset.act === S.act));
+  $('#spotName').textContent = S.spot.n;
+  if (!data) { v.innerHTML = `<div class="card center">${busy ? '⏳ 예보를 받는 중…' : '예보가 없어요. 🔄 눌러 주세요'}</div>`; return; }
+  const hasSea = !!(data.m && data.m.hourly && data.m.hourly.wave_height && data.m.hourly.wave_height.some((x) => x != null));
+  const days = data.f.daily.time.map((dt) => { const d = dayStats(data, dt); d.sc = score(S.act, d, hasSea); const l = lunar(dt); d.lunar = l; d.md = mulddae(l && l.d, S.spot.sea); return d; });
+  if (!sel || !days.some((d) => d.date === sel)) sel = days[0].date;
+  const best = days.slice().sort((a, b) => b.sc.s - a.sc.s)[0];
+  const d = days.find((x) => x.date === sel);
+  const label = (dt) => { const t = new Date(dt + 'T12:00:00+09:00'); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); return dt === today ? '오늘' : `${t.getMonth() + 1}/${t.getDate()}(${DOW[t.getDay()]})`; };
+  const [ai, an] = ACTS[S.act];
+  const hint = S.act === 'fish' ? `많은 낚시인이 <b>만조 앞뒤 1~2시간</b>처럼 물이 움직이는 때를 노립니다. 물때는 ${d.md ? esc(d.md.strength) : '-'}.`
+    : S.act === 'camp' ? `해 뜨는 시각 ${esc(d.sunrise)} · 해 지는 시각 ${esc(d.sunset)} · 밤 최저 ${f0(d.tmin)}℃`
+      : `해수욕장 <b>개장 기간·안전요원이 있는 곳</b>에서만 들어가세요. 파도가 낮아도 이안류(바다 쪽으로 빠지는 물살)에 주의하세요.`;
+  v.innerHTML = `
+    <div class="best ${best.sc.lv}">${ai} 이번 주 ${an} 하기 가장 좋은 날: <b>${label(best.date)}</b> <span>${best.sc.s}점 · ${best.sc.txt}</span></div>
+    <div class="days">${days.map((x) => `<button class="day ${x.date === sel ? 'sel' : ''}" data-d="${x.date}">
+      <div class="dl">${label(x.date)}</div><div class="de">${wmo(x.code)[0]}</div>
+      <div class="badge ${x.sc.lv}">${x.sc.txt}</div><div class="ds">${x.sc.s}점</div>
+      <div class="dm">${x.md ? esc(x.md.name) : ''}</div>
+      <div class="dt">${f0(x.tmax)}° / ${f0(x.tmin)}°</div>
+      ${x.wave != null ? `<div class="dw">🌊${x.wave.toFixed(1)}m</div>` : ''}<div class="dw">💨${f0(x.wind)}m/s</div></button>`).join('')}</div>
+    <div class="card">
+      <div class="dhead"><div><div class="big">${label(d.date)} ${wmo(d.code)[0]} ${wmo(d.code)[1]}</div>
+        <div class="muted">${d.lunar ? `음력 ${d.lunar.m}월 ${d.lunar.d}일` : ''}</div></div>
+        <div class="score ${d.sc.lv}"><b>${d.sc.s}</b><span>${ai} ${d.sc.txt}</span></div></div>
+      ${d.sc.r.length ? `<ul class="why">${d.sc.r.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="why ok">👍 ${an} 하기 좋은 날씨예요</div>`}
+      <div class="hint">${hint}</div>
+    </div>
+    ${hasSea ? `<div class="card"><h2>🌊 물때 · 만조/간조</h2>
+      ${d.md ? `<div class="mul"><div><b>${esc(d.md.name)}</b><span>물때 (${S.spot.sea === 7 ? '서해 7물때식' : '남·동해 8물때식'})</span></div><div><b>${esc(d.md.strength.split(' ')[0])}</b><span>${esc((d.md.strength.match(/\((.*)\)/) || [])[1] || '')}</span></div></div>` : ''}
+      ${d.tides.length ? `<div class="tides">${d.tides.map((t) => `<div class="${t.type === '만조' ? 'hi' : 'lo'}"><span>${t.type}</span><b>${t.time}</b><small>${t.h > 0 ? '+' : ''}${t.h.toFixed(2)}m</small></div>`).join('')}</div>${tideSvg(d)}
+        <div class="muted small">만조·간조 시각은 바다 예보 모델 값이라 실제와 30분 이상 다를 수 있어요. 갯벌·바닷길은 꼭 국립해양조사원 물때표로 확인하세요.</div>` : '<div class="muted">이 위치는 만조·간조 자료가 없어요.</div>'}
+    </div>` : `<div class="card muted">🏞 바다가 아닌 곳이라 물때·파고·수온은 없어요. 날씨만 보여 드려요.</div>`}
+    <div class="card"><h2>📊 이날 한눈에</h2>
+      <div class="grid4">
+        <div><b>${f0(d.tmax)}° / ${f0(d.tmin)}°</b><span>최고 / 최저</span></div>
+        <div><b>${d.pop ?? '-'}%</b><span>비 올 확률${d.rain ? ` · ${d.rain.toFixed(1)}mm` : ''}</span></div>
+        <div><b>${d.wind.toFixed(1)}m/s</b><span>바람 (돌풍 ${f0(d.gust)})</span></div>
+        <div><b>${d.wave != null ? d.wave.toFixed(1) + 'm' : '-'}</b><span>낮 최고 파고</span></div>
+        <div><b>${d.sst != null ? d.sst.toFixed(1) + '℃' : '-'}</b><span>바다 수온</span></div>
+        <div><b>${d.uv != null ? f0(d.uv) : '-'}</b><span>자외선</span></div>
+        <div><b>${esc(d.sunrise)}</b><span>해 뜸</span></div>
+        <div><b>${esc(d.sunset)}</b><span>해 짐</span></div>
+      </div>
+      <table class="hours"><tr><th>시간</th><th></th><th>기온</th><th>비</th><th>바람</th><th>파고</th><th>수온</th></tr>
+        ${d.hrs.filter((x) => x.h % 3 === 0).map((x) => `<tr><td>${x.h}시</td><td>${wmo(x.code)[0]}</td><td>${f0(x.temp)}°</td><td>${x.pop ?? '-'}%</td><td>${f0(x.wind)}</td><td>${x.wave != null ? x.wave.toFixed(1) : '-'}</td><td>${x.sst != null ? f0(x.sst) + '°' : '-'}</td></tr>`).join('')}
+      </table><div class="muted small">바람 단위 m/s · 파고 단위 m</div>
+    </div>
+    <div class="card links"><h2>🔗 공식 정보로 다시 확인</h2>
+      <a class="btn" target="_blank" rel="noopener" href="https://www.weather.go.kr/w/ocean/forecast/daily-forecast.do">기상청 바다 날씨 (풍랑특보)</a>
+      <a class="btn" target="_blank" rel="noopener" href="https://www.khoa.go.kr/oceangrid/gis/category/reference/distribution.do">국립해양조사원 바다누리 (물때·조석)</a>
+      <div class="muted small" style="margin-top:8px">예보 자료: Open-Meteo (날씨·파도·수온·바다 높이) · 업데이트 ${new Date(data.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}<br>점수는 참고용입니다. 풍랑특보·안전 안내를 꼭 따르세요.</div>
+    </div>
+    <div class="card"><h2>앱 정보</h2><div class="muted">물때·바다 날씨 v${APP_VERSION}<br>폰 홈 화면에 추가: 크롬 ⋮ → '홈 화면에 추가'</div>${window.updButton ? updButton(APP_VERSION) : ''}</div>`;
+  v.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
+}
+
+// ── 장소 고르기 ──
+function openPicker() {
+  const p = $('#picker');
+  const groups = ['서해', '남해', '동해', '제주'];
+  p.innerHTML = `<div class="ptop"><b>장소 고르기</b><button data-close>✕</button></div>
+    <button class="btn primary block" data-geo>📍 지금 내 위치</button>
+    <form id="gf" class="sbox"><input id="gq" placeholder="지역 이름 찾기 (예: 완도, 가평)"><button class="btn">찾기</button></form>
+    <div id="gres"></div>
+    ${groups.map((g) => `<div class="pg">${g}</div><div class="pl">${SPOTS.filter((s) => s.g === g).map((s) => `<button data-spot="${esc(s.n)}" class="${s.n === S.spot.n ? 'on' : ''}">${esc(s.n)}</button>`).join('')}</div>`).join('')}`;
+  p.hidden = false;
+  const pick = (s) => { S.spot = s; save(); p.hidden = true; data = null; sel = null; refresh(); };
+  p.querySelector('[data-close]').onclick = () => (p.hidden = true);
+  p.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => pick(SPOTS.find((s) => s.n === b.dataset.spot))));
+  const seaOf = (lat, lon) => (lon < 126.65 && lat > 34.45 ? 7 : 8);
+  p.querySelector('[data-geo]').onclick = () => {
+    if (!navigator.geolocation) return toast('위치를 쓸 수 없는 기기예요');
+    toast('위치를 찾는 중…');
+    navigator.geolocation.getCurrentPosition((pos) => { const { latitude: lat, longitude: lon } = pos.coords; pick({ g: '내 위치', n: '내 위치', lat: +lat.toFixed(3), lon: +lon.toFixed(3), sea: seaOf(lat, lon) }); },
+      () => toast('위치 사용을 허락해 주세요'), { timeout: 10000 });
+  };
+  $('#gf').onsubmit = async (e) => {
+    e.preventDefault(); const q = $('#gq').value.trim(); if (!q) return;
+    const out = $('#gres'); out.innerHTML = '<div class="muted">찾는 중…</div>';
+    try {
+      const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=ko&countryCode=KR`);
+      const rs = j.results || [];
+      out.innerHTML = rs.length ? `<div class="pl">${rs.map((r, i) => `<button data-g="${i}">${esc(r.name)} <small>${esc(r.admin1 || '')}</small></button>`).join('')}</div>` : '<div class="muted">찾지 못했어요. 시·군 이름으로 찾아 보세요.</div>';
+      out.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { const r = rs[+b.dataset.g]; pick({ g: '찾기', n: (/[가-힣]/.test(r.name) ? r.name : q) + (r.admin1 ? ' (' + r.admin1.replace(/특별자치도|특별자치시|광역시|특별시/, '') + ')' : ''), lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3), sea: seaOf(r.latitude, r.longitude) }); }));
+    } catch (err) { out.innerHTML = '<div class="muted">찾지 못했어요 (인터넷 확인)</div>'; }
+  };
+}
+
+document.querySelectorAll('.acts button').forEach((b) => (b.onclick = () => { S.act = b.dataset.act; save(); render(); }));
+$('#spotBtn').onclick = openPicker;
+$('#reload').onclick = () => refresh(true);
+render(); refresh();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
