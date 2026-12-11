@@ -1,5 +1,5 @@
 // 물때·바다 날씨 — 낚시·캠핑·바다수영·해루질 하기 좋은 날. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -305,13 +305,15 @@ function openPicker() {
   const groups = ['서해', '남해', '동해', '제주'];
   p.innerHTML = `<div class="ptop"><b>장소 고르기</b><button data-close>✕</button></div>
     <button class="btn primary block" data-geo>📍 지금 내 위치</button>
-    <form id="gf" class="sbox"><input id="gq" placeholder="지역 이름 찾기 (예: 완도, 가평)"><button class="btn">찾기</button></form>
+    <form id="gf" class="sbox"><input id="gq" placeholder="바다 이름 찾기 (예: 대부도, 애월)"><button class="btn">찾기</button></form>
     <div id="gres"></div>
     ${groups.map((g) => `<div class="pg">${g}</div><div class="pl">${SPOTS.filter((s) => s.g === g).map((s) => `<button data-spot="${esc(s.n)}" class="${s.n === S.spot.n ? 'on' : ''}">${esc(s.n)}</button>`).join('')}</div>`).join('')}`;
   p.hidden = false;
   const pick = (s) => { S.spot = s; save(); p.hidden = true; data = null; sel = null; refresh(); };
   p.querySelector('[data-close]').onclick = () => (p.hidden = true);
   p.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => pick(SPOTS.find((s) => s.n === b.dataset.spot))));
+  // 글자를 넣는 대로 아래 목록에서 바로 걸러 보여 주기
+  $('#gq').oninput = () => { const q = $('#gq').value.trim().replace(/\s/g, ''); p.querySelectorAll('.pl').forEach((pl) => { let n = 0; pl.querySelectorAll('[data-spot]').forEach((b) => { const ok = !q || b.dataset.spot.replace(/\s/g, '').includes(q); b.hidden = !ok; if (ok) n++; }); pl.hidden = !n; pl.previousElementSibling.hidden = !n; }); };
   const seaOf = (lat, lon) => (lon < 126.65 && lat > 34.45 ? 7 : 8);
   p.querySelector('[data-geo]').onclick = () => {
     if (!navigator.geolocation) return toast('위치를 쓸 수 없는 기기예요');
