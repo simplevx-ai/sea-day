@@ -78,3 +78,18 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .hwin > div:first-child b { display: block; font-size: 17px; }
 .hwin > div:first-child span { font-size: 13px; color: #64748b; }
 .hvals { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 14px; }
+/* 핵심 4가지 */
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+.key { border-radius: 14px; padding: 10px 12px; background: #f1f5f9; border: 2px solid transparent; display: flex; flex-direction: column; gap: 2px; }
+.key .kn { font-size: 13px; color: #475569; font-weight: 700; }
+.key b { font-size: 24px; line-height: 1.15; color: #0f172a; }
+.key em { font-style: normal; font-size: 13px; font-weight: 800; }
+.key small { font-size: 12px; color: #64748b; }
+.key.good { background: #ecfdf5; border-color: #86efac; } .key.good em { color: #15803d; }
+.key.mid { background: #fffbeb; border-color: #fcd34d; } .key.mid em { color: #b45309; }
+.key.bad { background: #fef2f2; border-color: #fca5a5; } .key.bad em { color: #b91c1c; }
+.keys.haeru .key.main { grid-column: 1 / -1; border-width: 3px; }
+.keys.haeru .key.main b { font-size: 34px; }
+.keys.haeru { grid-template-columns: repeat(3, 1fr); }
+.keys.haeru .key:not(.main) { padding: 9px 8px; }
+.keys.haeru .key:not(.main) b { font-size: 19px; }
