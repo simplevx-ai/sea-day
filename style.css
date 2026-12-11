@@ -93,3 +93,15 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .keys.haeru { grid-template-columns: repeat(3, 1fr); }
 .keys.haeru .key:not(.main) { padding: 9px 8px; }
 .keys.haeru .key:not(.main) b { font-size: 19px; }
+/* 파고 3시간마다 */
+.wavecard h2 small { font-size: 12px; background: #0369a1; color: #fff; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+.wstrip { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; align-items: end; margin: 10px 0 6px; }
+.wcol { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border-radius: 10px; }
+.wcol b { font-size: 15px; color: #0f172a; letter-spacing: -.3px; }
+.wcol .wbar { width: 70%; height: 70px; background: #f1f5f9; border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+.wcol .wbar i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: #94a3b8; }
+.wcol.good .wbar i { background: #22c55e; } .wcol.mid .wbar i { background: #f59e0b; } .wcol.bad .wbar i { background: #ef4444; }
+.wcol.bad b { color: #b91c1c; }
+.wcol span { font-size: 12px; color: #64748b; }
+.wcol em { font-style: normal; font-size: 10px; font-weight: 800; color: #0369a1; white-space: nowrap; }
+.wcol.now { background: #e0f2fe; }

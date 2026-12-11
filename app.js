@@ -1,5 +1,5 @@
 // 물때·바다 날씨 — 낚시·캠핑·바다수영·해루질 하기 좋은 날. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -199,10 +199,28 @@ function tideSvg(d) {
 // ── 핵심 4가지(파고·바람·수온·기온) 크게 — 활동마다 순서와 좋음/나쁨 기준이 다름 ──
 const LV = { good: '좋음', mid: '보통', bad: '나쁨' };
 const lvOf = (v, good, mid, lowerBetter = true) => v == null ? '' : lowerBetter ? (v <= good ? 'good' : v <= mid ? 'mid' : 'bad') : (v >= good ? 'good' : v >= mid ? 'mid' : 'bad');
+const KEYT = { fish: [0.5, 1.0, 5, 8, 12, 8], camp: [0.5, 1.0, 6, 9, 15, 10], swim: [0.5, 0.8, 4, 7, 24, 20], haeru: [0.3, 0.5, 3, 5, 12, 8] };
+
+// ── 파고 3시간마다 (가장 중요) ──
+function waveStrip(act, d) {
+  const pts = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => d.hrs.find((x) => x.h === h) || { h });
+  if (!pts.some((x) => x.wave != null)) return '';
+  const T = KEYT[act], top = Math.max(1.5, ...pts.map((x) => x.wave || 0));
+  const isToday = d.date === new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const nowH = new Date().getHours();
+  const inLow = (h) => act === 'haeru' && d.hws && d.hws.some((w) => { const t = new Date(d.date + 'T' + String(h).padStart(2, '0') + ':00:00+09:00').getTime(); return t >= w.low.ms - 2 * 3600e3 - 90 * 60e3 && t <= w.low.ms + 3600e3 + 90 * 60e3; });
+  const big = pts.filter((x) => x.wave != null).sort((a, b) => b.wave - a.wave)[0];
+  return `<div class="card wavecard"><h2>🌊 파고 3시간마다 <small>가장 중요</small></h2>
+    <div class="wstrip">${pts.map((x) => { const lv = lvOf(x.wave, T[0], T[1]); const hgt = x.wave != null ? Math.max(6, Math.round((x.wave / top) * 100)) : 0;
+      const now = isToday && nowH >= x.h && nowH < x.h + 3;
+      return `<div class="wcol ${lv} ${now ? 'now' : ''}"><b>${x.wave != null ? x.wave.toFixed(2) : '-'}</b><div class="wbar"><i style="height:${hgt}%"></i></div><span>${x.h}시</span>${now ? '<em>지금</em>' : inLow(x.h) ? '<em>🦀간조</em>' : ''}</div>`; }).join('')}</div>
+    <div class="muted small">단위 m · 초록 ${T[0]}m 이하 좋음 · 노랑 ${T[1]}m까지 보통 · 빨강 그 위 나쁨 (${ACTS[act][1]} 기준)${big ? ` · 이날 가장 높은 때 ${big.h}시 ${big.wave.toFixed(1)}m` : ''}</div></div>`;
+}
+
 function keyStats(act, d) {
   const hw = act === 'haeru' ? d.hw : null;
   const wave = hw ? hw.wave : d.wave, wind = hw ? hw.wind : d.wind, sst = hw && hw.sst != null ? hw.sst : d.sst;
-  const T = { fish: [0.5, 1.0, 5, 8, 12, 8], camp: [0.5, 1.0, 6, 9, 15, 10], swim: [0.5, 0.8, 4, 7, 24, 20], haeru: [0.3, 0.5, 3, 5, 12, 8] }[act];
+  const T = KEYT[act];
   const tempV = act === 'swim' ? d.tmax : hw && hw.temp != null ? hw.temp : d.tmin;
   const tempLv = act === 'swim' ? lvOf(d.tmax, 27, 24, false) : lvOf(tempV, 5, 0, false);
   const it = {
@@ -247,6 +265,7 @@ function render() {
       ${d.sc.r.length ? `<ul class="why">${d.sc.r.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="why ok">👍 ${an} 하기 좋은 날씨예요</div>`}
       <div class="hint">${hint}</div>
     </div>
+    ${hasSea ? waveStrip(S.act, d) : ''}
     ${S.act === 'haeru' && d.hws && d.hws.length ? `<div class="card"><h2>🦀 해루질 시간 (간조별)</h2>
       ${d.hws.map((w) => { const lv = w.s >= 75 ? 'good' : w.s >= 50 ? 'mid' : 'bad'; return `<div class="hwin"><div><b>간조 ${esc(w.low.time)}</b><span>${w.prevDay ? '전날 ' : ''}${esc(w.from)} ~ ${esc(w.to)} · 물 높이 ${w.low.h > 0 ? '+' : ''}${w.low.h.toFixed(2)}m</span></div><div class="badge ${lv}">${{ good: '좋음', mid: '보통', bad: '나쁨' }[lv]}</div>
         <div class="hvals"><span>🌊 파고 ${w.wave != null ? w.wave.toFixed(1) + 'm' : '-'}</span><span>💨 바람 ${w.wind != null ? w.wind.toFixed(1) + 'm/s' : '-'}</span><span>🌀 조류 ${w.cur != null ? '약 ' + cms(w.cur) + 'cm/s' : '-'}</span><span>🌡 수온 ${w.sst != null ? w.sst.toFixed(1) + '℃' : '-'}</span></div></div>`; }).join('')}
@@ -267,8 +286,8 @@ function render() {
         <div><b>${esc(d.sunrise)}</b><span>해 뜸</span></div>
         <div><b>${esc(d.sunset)}</b><span>해 짐</span></div>
       </div>
-      <table class="hours"><tr><th>시간</th><th></th><th>기온</th><th>비</th><th>바람</th><th>파고</th><th>수온</th></tr>
-        ${d.hrs.filter((x) => x.h % 3 === 0).map((x) => `<tr><td>${x.h}시</td><td>${wmo(x.code)[0]}</td><td>${f0(x.temp)}°</td><td>${x.pop ?? '-'}%</td><td>${f0(x.wind)}</td><td>${x.wave != null ? x.wave.toFixed(1) : '-'}</td><td>${x.sst != null ? f0(x.sst) + '°' : '-'}</td></tr>`).join('')}
+      <table class="hours"><tr><th>시간</th><th>파고</th><th></th><th>기온</th><th>비</th><th>바람</th><th>수온</th></tr>
+        ${d.hrs.filter((x) => x.h % 3 === 0).map((x) => `<tr><td>${x.h}시</td><td><b>${x.wave != null ? x.wave.toFixed(1) : '-'}</b></td><td>${wmo(x.code)[0]}</td><td>${f0(x.temp)}°</td><td>${x.pop ?? '-'}%</td><td>${f0(x.wind)}</td><td>${x.sst != null ? f0(x.sst) + '°' : '-'}</td></tr>`).join('')}
       </table><div class="muted small">바람 단위 m/s · 파고 단위 m</div>
     </div>
     <div class="card links"><h2>🔗 공식 정보로 다시 확인</h2>
