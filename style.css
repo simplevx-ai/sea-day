@@ -105,3 +105,30 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .wcol span { font-size: 12px; color: #64748b; }
 .wcol em { font-style: normal; font-size: 10px; font-weight: 800; color: #0369a1; white-space: nowrap; }
 .wcol.now { background: #e0f2fe; }
+/* 물때표 달력 */
+.calhead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.calhead b { font-size: 20px; flex: 1; text-align: center; }
+.calhead button[data-cm] { border: 1px solid var(--line); background: #fff; border-radius: 10px; width: 40px; height: 36px; font-size: 15px; cursor: pointer; }
+.calhead .btn.small { padding: 7px 10px; font-size: 13px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 8px; }
+.cw { text-align: center; font-size: 12px; font-weight: 800; color: #64748b; padding: 2px 0; }
+.cw.sun, .cc.sun b { color: #dc2626; } .cw.sat, .cc.sat b { color: #2563eb; }
+.cc { position: relative; border: 1px solid transparent; background: #f8fafc; border-radius: 8px; min-height: 58px; padding: 3px 1px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: inherit; cursor: pointer; }
+.cc.empty { background: transparent; cursor: default; }
+.cc b { font-size: 14px; color: #0f172a; }
+.cc .cm { font-size: 12px; font-weight: 800; color: #0f172a; white-space: nowrap; }
+.cc .cl { font-size: 10px; color: #94a3b8; }
+.cc.sari { background: #0369a1; } .cc.sari b, .cc.sari .cm { color: #fff; } .cc.sari .cl { color: #bae6fd; }
+.cc.mid { background: #e0f2fe; }
+.cc.jogum { background: #f1f5f9; } .cc.jogum .cm { color: #64748b; }
+.cc.today { border-color: #f97316; border-width: 2px; }
+.cc.sel { outline: 3px solid #0f172a; outline-offset: -1px; }
+.ctd { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #f97316; }
+.cc .ctd { position: absolute; top: 4px; right: 4px; }
+.clegend { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; font-size: 12px; color: #475569; align-items: center; }
+.clegend span { display: inline-flex; align-items: center; gap: 4px; }
+.clegend .sari::before, .clegend .mid::before, .clegend .jogum::before { content: ''; width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.clegend .sari::before { background: #0369a1; } .clegend .mid::before { background: #e0f2fe; } .clegend .jogum::before { background: #f1f5f9; border: 1px solid #cbd5e1; }
+.tlist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.tlist div { background: #f8fafc; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.tlist b { font-size: 18px; } .tlist span { color: #64748b; font-size: 12px; }

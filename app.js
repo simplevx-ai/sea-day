@@ -1,11 +1,12 @@
-// 물때·바다 날씨 — 낚시·캠핑·바다수영·해루질 하기 좋은 날. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.4.0';
+// 바다 날씨 — 낚시·캠핑·해루질 하기 좋은 날 + 물때표 달력. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
+const APP_VERSION = '1.5.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = (() => { try { return Object.assign({ spot: null, act: 'fish', cache: {} }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { spot: null, act: 'fish', cache: {} }; } })();
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 if (!S.spot) S.spot = SPOTS.find((s) => s.n === '부산 해운대');
+if (S.act === 'swim') S.act = 'haeru'; // 바다수영은 해루질로 합침 (v1.5.0)
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
 
@@ -121,7 +122,7 @@ function haeruWindow(dt, low) {
 function score(act, d, hasSea) {
   const r = []; let s = 100;
   const minus = (n, why) => { s -= n; r.push(why); };
-  if (d.thunder) minus(act === 'swim' ? 80 : 50, '⛈ 천둥 번개 예보');
+  if (d.thunder) minus(act === 'haeru' ? 80 : 50, '⛈ 천둥 번개 예보 — 물가·갯벌은 특히 위험');
   if (act !== 'camp' && act !== 'haeru' && !hasSea) r.push('ℹ️ 이 위치는 바다 자료가 없어요 (내륙)');
   if (act === 'haeru') {
     if (!hasSea) minus(100, '🏞 바다가 아닌 곳이라 해루질 점수를 낼 수 없어요');
@@ -143,6 +144,11 @@ function score(act, d, hasSea) {
         d.hws = lows.map((t) => haeruWindow(data, t));
         const w = d.hws.slice().sort((a, b) => a.p - b.p || a.low.h - b.low.h)[0];
         d.hw = w; s -= w.p; r.push(...w.r.map((x) => `${x} (간조 ${w.low.time} 앞뒤)`));
+        // 3) (옛 바다수영 내용) 낮 간조일 때 더위·자외선, 물이 따뜻한 날
+        const day = w.low.ms && (() => { const h = +new Date(w.low.ms).toLocaleString('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hour12: false }); return h >= 9 && h <= 17; })();
+        if (day && d.tmax >= 33) minus(10, `🥵 낮 ${f0(d.tmax)}℃ — 폭염, 물·그늘 챙기기`);
+        if (day && d.uv >= 8) r.push(`☀️ 자외선 매우 강함(${f0(d.uv)}) — 선크림·모자·래시가드`);
+        if (d.sst != null && d.sst >= 22) r.push(`🏊 물 ${f0(d.sst)}℃ — 따뜻해서 물놀이·수영도 좋아요 (안전요원 있는 곳)`);
       }
     }
   } else if (act === 'fish') {
@@ -158,20 +164,13 @@ function score(act, d, hasSea) {
     if (d.gust >= 14) minus(20, `💨 돌풍 ${f0(d.gust)}m/s`);
     if (d.tmin < 0) minus(25, `🥶 밤 ${d.tmin.toFixed(1)}℃ — 영하, 난방 필수`); else if (d.tmin < 5) minus(10, `🥶 밤 ${f0(d.tmin)}℃ — 쌀쌀`);
     if (d.tmax >= 33) minus(25, `🥵 낮 ${f0(d.tmax)}℃ — 폭염`); else if (d.tmax >= 30) minus(10, `🥵 낮 ${f0(d.tmax)}℃ — 더움`);
-  } else {
-    if (d.wave != null) { if (d.wave > 1.2) minus(80, `🌊 파도 ${d.wave.toFixed(1)}m — 수영 금지 수준`); else if (d.wave > 0.8) minus(45, `🌊 파도 ${d.wave.toFixed(1)}m — 높음`); else if (d.wave > 0.5) minus(20, `🌊 파도 ${d.wave.toFixed(1)}m — 약간 있음`); }
-    if (d.sst != null) { if (d.sst < 16) minus(80, `🌡 물 ${f0(d.sst)}℃ — 너무 차가움`); else if (d.sst < 20) minus(60, `🌡 물 ${f0(d.sst)}℃ — 차가움(슈트 필요)`); else if (d.sst < 22) minus(30, `🌡 물 ${f0(d.sst)}℃ — 조금 차가움`); else if (d.sst < 24) minus(10, `🌡 물 ${f0(d.sst)}℃ — 시원함`); }
-    if (d.tmax < 20) minus(40, `🥶 낮 ${f0(d.tmax)}℃ — 추움`); else if (d.tmax < 24) minus(25, `🥶 낮 ${f0(d.tmax)}℃ — 쌀쌀`); else if (d.tmax < 27) minus(10, `낮 ${f0(d.tmax)}℃`);
-    if (d.wind >= 8) minus(30, `💨 바람 ${f0(d.wind)}m/s — 셈`); else if (d.wind >= 5) minus(10, `💨 바람 ${f0(d.wind)}m/s`);
-    if (d.pop >= 60) minus(20, `☔ 비 올 확률 ${d.pop}%`);
-    if (d.uv >= 8) r.push(`☀️ 자외선 매우 강함(${f0(d.uv)}) — 선크림·래시가드`);
   }
   s = Math.max(0, Math.round(s));
   const lv = s >= 75 ? 'good' : s >= 50 ? 'mid' : 'bad';
   return { s, lv, txt: { good: '좋음', mid: '보통', bad: '나쁨' }[lv], r };
 }
 
-const ACTS = { fish: ['🎣', '낚시'], camp: ['⛺', '캠핑'], swim: ['🏊', '바다수영'], haeru: ['🦀', '해루질'] };
+const ACTS = { fish: ['🎣', '낚시'], camp: ['⛺', '캠핑'], haeru: ['🦀', '해루질'], cal: ['📅', '물때표'] };
 let data = null, sel = null, busy = false;
 
 async function refresh(force) {
@@ -199,7 +198,7 @@ function tideSvg(d) {
 // ── 핵심 4가지(파고·바람·수온·기온) 크게 — 활동마다 순서와 좋음/나쁨 기준이 다름 ──
 const LV = { good: '좋음', mid: '보통', bad: '나쁨' };
 const lvOf = (v, good, mid, lowerBetter = true) => v == null ? '' : lowerBetter ? (v <= good ? 'good' : v <= mid ? 'mid' : 'bad') : (v >= good ? 'good' : v >= mid ? 'mid' : 'bad');
-const KEYT = { fish: [0.5, 1.0, 5, 8, 12, 8], camp: [0.5, 1.0, 6, 9, 15, 10], swim: [0.5, 0.8, 4, 7, 24, 20], haeru: [0.3, 0.5, 3, 5, 12, 8] };
+const KEYT = { fish: [0.5, 1.0, 5, 8, 12, 8], camp: [0.5, 1.0, 6, 9, 15, 10], haeru: [0.3, 0.5, 3, 5, 12, 8] };
 
 // ── 파고 3시간마다 (가장 중요) ──
 function waveStrip(act, d) {
@@ -221,15 +220,15 @@ function keyStats(act, d) {
   const hw = act === 'haeru' ? d.hw : null;
   const wave = hw ? hw.wave : d.wave, wind = hw ? hw.wind : d.wind, sst = hw && hw.sst != null ? hw.sst : d.sst;
   const T = KEYT[act];
-  const tempV = act === 'swim' ? d.tmax : hw && hw.temp != null ? hw.temp : d.tmin;
-  const tempLv = act === 'swim' ? lvOf(d.tmax, 27, 24, false) : lvOf(tempV, 5, 0, false);
+  const tempV = hw && hw.temp != null ? hw.temp : d.tmin;
+  const tempLv = lvOf(tempV, 5, 0, false);
   const it = {
     wave: { ic: '🌊', n: '파고', v: wave != null ? wave.toFixed(hw ? 2 : 1) + 'm' : '-', lv: lvOf(wave, T[0], T[1]) },
     wind: { ic: '💨', n: '바람', v: wind != null ? wind.toFixed(1) + 'm/s' : '-', lv: lvOf(wind, T[2], T[3]) },
     sst: { ic: '🌡', n: '수온', v: sst != null ? sst.toFixed(1) + '℃' : '-', lv: act === 'camp' ? '' : lvOf(sst, T[4], T[5], false) },
-    temp: { ic: '🌤', n: act === 'swim' ? '낮 기온' : hw ? '기온' : '최저 기온', v: tempV != null ? tempV.toFixed(1) + '℃' : '-', lv: tempLv, sub: hw ? '' : `최고 ${f0(d.tmax)}° / 최저 ${f0(d.tmin)}°` },
+    temp: { ic: '🌤', n: hw ? '기온' : '최저 기온', v: tempV != null ? tempV.toFixed(1) + '℃' : '-', lv: tempLv, sub: hw ? '' : `최고 ${f0(d.tmax)}° / 최저 ${f0(d.tmin)}°` },
   };
-  const order = { haeru: ['wave', 'wind', 'sst', 'temp'], swim: ['wave', 'sst', 'wind', 'temp'], fish: ['wave', 'wind', 'sst', 'temp'], camp: ['wind', 'temp', 'wave', 'sst'] }[act];
+  const order = { haeru: ['wave', 'wind', 'sst', 'temp'], fish: ['wave', 'wind', 'sst', 'temp'], camp: ['wind', 'temp', 'wave', 'sst'] }[act];
   return `<div class="keys ${act}">${order.map((k, i) => { const x = it[k]; return `<div class="key ${x.lv} ${i === 0 ? 'main' : ''}"><span class="kn">${x.ic} ${x.n}${i === 0 && act === 'haeru' ? ' · 가장 중요' : ''}</span><b>${x.v}</b>${x.lv ? `<em>${LV[x.lv]}</em>` : ''}${x.sub ? `<small>${x.sub}</small>` : ''}${i === 0 && hw ? `<small>간조 ${esc(hw.low.time)} 앞뒤(${esc(hw.from)}~${esc(hw.to)}) 기준 · 파고·바람·수온·기온 모두 이 시간 값</small>` : ''}</div>`; }).join('')}</div>`;
 }
 
@@ -237,6 +236,7 @@ function render() {
   const v = $('#view');
   document.querySelectorAll('.acts button').forEach((b) => b.classList.toggle('on', b.dataset.act === S.act));
   $('#spotName').textContent = S.spot.n;
+  if (S.act === 'cal') return renderCal(v);
   if (!data) { v.innerHTML = `<div class="card center">${busy ? '⏳ 예보를 받는 중…' : '예보가 없어요. 🔄 눌러 주세요'}</div>`; return; }
   const hasSea = !!(data.m && data.m.hourly && data.m.hourly.wave_height && data.m.hourly.wave_height.some((x) => x != null));
   const days = data.f.daily.time.map((dt) => { const d = dayStats(data, dt); const l = lunar(dt); d.lunar = l; d.md = mulddae(l && l.d, S.spot.sea); d.sc = score(S.act, d, hasSea); return d; });
@@ -246,9 +246,9 @@ function render() {
   const label = (dt) => { const t = new Date(dt + 'T12:00:00+09:00'); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); return dt === today ? '오늘' : `${t.getMonth() + 1}/${t.getDate()}(${DOW[t.getDay()]})`; };
   const [ai, an] = ACTS[S.act];
   const hint = S.act === 'fish' ? `많은 낚시인이 <b>만조 앞뒤 1~2시간</b>처럼 물이 움직이는 때를 노립니다. 물때는 ${d.md ? esc(d.md.strength) : '-'}.`
-    : S.act === 'haeru' ? `${d.hw ? `가장 좋은 때: <b>간조 ${esc(d.hw.low.time)}</b> — ${d.hw.prevDay ? '전날 밤 ' : ''}${esc(d.hw.from)}쯤 들어가서 간조가 지나면 바로 나오세요.` : '해루질은 <b>간조 2시간 전</b>에 들어가서 간조가 지나면 나옵니다.'}<br>⚠️ 구명조끼·2명 이상·밀물 시간 확인. 마을어장·양식장은 채취 금지, 금어기·금지 크기를 지키세요.`
+    : S.act === 'haeru' ? `${d.hw ? `가장 좋은 때: <b>간조 ${esc(d.hw.low.time)}</b> — ${d.hw.prevDay ? '전날 밤 ' : ''}${esc(d.hw.from)}쯤 들어가서 간조가 지나면 바로 나오세요.` : '해루질은 <b>간조 2시간 전</b>에 들어가서 간조가 지나면 나옵니다.'}<br>⚠️ 구명조끼·2명 이상·밀물 시간 확인. 마을어장·양식장은 채취 금지, 금어기·금지 크기를 지키세요.<br>🏊 물에 들어가 수영할 때는 해수욕장 개장 기간·안전요원이 있는 곳에서만, 이안류(바다 쪽으로 빠지는 물살)에 주의하세요.`
     : S.act === 'camp' ? `해 뜨는 시각 ${esc(d.sunrise)} · 해 지는 시각 ${esc(d.sunset)} · 밤 최저 ${f0(d.tmin)}℃`
-      : `해수욕장 <b>개장 기간·안전요원이 있는 곳</b>에서만 들어가세요. 파도가 낮아도 이안류(바다 쪽으로 빠지는 물살)에 주의하세요.`;
+      : '';
   v.innerHTML = `
     <div class="best ${best.sc.lv}">${ai} 이번 주 ${an} 하기 가장 좋은 날: <b>${label(best.date)}</b> <span>${best.sc.s}점 · ${best.sc.txt}</span></div>
     <div class="days">${days.map((x) => `<button class="day ${x.date === sel ? 'sel' : ''}" data-d="${x.date}">
@@ -295,8 +295,58 @@ function render() {
       <a class="btn" target="_blank" rel="noopener" href="https://www.khoa.go.kr/oceangrid/gis/category/reference/distribution.do">국립해양조사원 바다누리 (물때·조석)</a>
       <div class="muted small" style="margin-top:8px">예보 자료: Open-Meteo (날씨·파도·수온·바다 높이) · 업데이트 ${new Date(data.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}<br>점수는 참고용입니다. 풍랑특보·안전 안내를 꼭 따르세요.</div>
     </div>
-    <div class="card"><h2>앱 정보</h2><div class="muted">물때·바다 날씨 v${APP_VERSION}<br>폰 홈 화면에 추가: 크롬 ⋮ → '홈 화면에 추가'</div>${window.updButton ? updButton(APP_VERSION) : ''}</div>`;
+    <div class="card"><h2>앱 정보</h2><div class="muted">바다 날씨 v${APP_VERSION}<br>폰 홈 화면에 추가: 크롬 ⋮ → '홈 화면에 추가'</div>${window.updButton ? updButton(APP_VERSION) : ''}</div>`;
   v.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
+}
+
+// ── 물때표 달력: 음력으로 물때를 계산해 한 달을 보여 줌. 만조·간조 시각은 예보가 있는 7일만 ──
+const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const todayStr = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+let calYM = null, calSel = null;
+function renderCal(v) {
+  const t = todayStr();
+  if (!calYM) calYM = t.slice(0, 7);
+  if (!calSel) calSel = t;
+  const [Y, M] = calYM.split('-').map(Number);
+  const first = new Date(Y, M - 1, 1).getDay(), last = new Date(Y, M, 0).getDate();
+  const sea = S.spot.sea;
+  const fdays = data ? data.f.daily.time : [];
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push('<div class="cc empty"></div>');
+  for (let dd = 1; dd <= last; dd++) {
+    const ds = ymd(Y, M, dd), l = lunar(ds), md = mulddae(l && l.d, sea), dow = (first + dd - 1) % 7;
+    const cls = !md ? '' : md.strength.startsWith('사리') ? 'sari' : md.strength.startsWith('조금') ? 'jogum' : 'mid';
+    cells.push(`<button class="cc ${cls} ${ds === t ? 'today' : ''} ${ds === calSel ? 'sel' : ''} ${dow === 0 ? 'sun' : dow === 6 ? 'sat' : ''}" data-cd="${ds}">
+      <b>${dd}</b><span class="cm">${md ? esc(md.name) : ''}</span><span class="cl">${l ? (l.d === 1 || dd === 1 ? l.m + '.' : '') + l.d : ''}</span>${fdays.includes(ds) ? '<i class="ctd"></i>' : ''}</button>`);
+  }
+  // 고른 날 자세히
+  const l = lunar(calSel), md = mulddae(l && l.d, sea);
+  const sd = new Date(calSel + 'T12:00:00+09:00');
+  let tideHtml = `<div class="muted small">만조·간조 시각은 <b>오늘부터 7일</b>까지만 보여요 (바다 높이 예보). 달력의 물때는 음력으로 계산해 몇 달 뒤까지 볼 수 있어요.</div>`;
+  if (data && fdays.includes(calSel)) {
+    const d = dayStats(data, calSel);
+    if (d.tides.length) tideHtml = `<div class="tlist">${d.tides.map((x) => `<div class="${x.type === '만조' ? 'hi' : 'lo'}">${x.type === '만조' ? '🔵 만조' : '🟠 간조'} <b>${esc(x.time)}</b> <span>${x.h > 0 ? '+' : ''}${x.h.toFixed(2)}m</span></div>`).join('')}</div>${tideSvg(d)}`;
+  }
+  const meaning = !md ? '' : md.strength.startsWith('사리') ? '물이 가장 많이 들고 많이 빠지는 때예요. 갯벌이 넓게 드러나 해루질에 좋지만 밀물이 빨라요. 물살이 세서 낚시는 채비가 흘러요.'
+    : md.strength.startsWith('조금') ? '물이 적게 들고 적게 빠지는 때예요. 물살이 약해 배낚시·찌낚시가 편하지만 갯벌은 덜 드러나요.'
+      : '물 높이 차이가 보통인 때예요. 사리 쪽으로 갈수록 물이 많이 빠져요.';
+  v.innerHTML = `
+    <div class="card">
+      <div class="calhead"><button data-cm="-1" aria-label="이전 달">◀</button><b>${Y}년 ${M}월</b><button data-cm="1" aria-label="다음 달">▶</button><button class="btn small" data-ct>오늘</button></div>
+      <div class="muted small">📍 ${esc(S.spot.n)} · ${sea === 7 ? '서해식 7물때' : '남해·동해·제주식 8물때'} · 음력으로 계산</div>
+      <div class="cal">${DOW.map((w, i) => `<div class="cw ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${cells.join('')}</div>
+      <div class="clegend"><span class="sari">사리 · 물 많이 빠짐</span><span class="mid">중간 물</span><span class="jogum">조금 · 물 덜 빠짐</span><span><i class="ctd"></i> 만조·간조 시각 있음</span></div>
+    </div>
+    <div class="card">
+      <div class="big">${sd.getMonth() + 1}월 ${sd.getDate()}일(${DOW[sd.getDay()]}) · ${md ? esc(md.name) : '-'}</div>
+      <div class="muted">${l ? `음력 ${l.m}월 ${l.d}일` : ''}${md ? ' · ' + esc(md.strength) : ''}</div>
+      <p class="small" style="margin:8px 0">${meaning}</p>
+      ${tideHtml}
+    </div>
+    <div class="card"><h2>앱 정보</h2><div class="muted">바다 날씨 v${APP_VERSION}<br>폰 홈 화면에 추가: 크롬 ⋮ → '홈 화면에 추가'</div>${window.updButton ? updButton(APP_VERSION) : ''}</div>`;
+  v.querySelectorAll('[data-cd]').forEach((b) => (b.onclick = () => { calSel = b.dataset.cd; renderCal(v); }));
+  v.querySelectorAll('[data-cm]').forEach((b) => (b.onclick = () => { const n = new Date(Y, M - 1 + +b.dataset.cm, 1); calYM = ymd(n.getFullYear(), n.getMonth() + 1, 1).slice(0, 7); renderCal(v); }));
+  v.querySelector('[data-ct]').onclick = () => { calYM = t.slice(0, 7); calSel = t; renderCal(v); };
 }
 
 // ── 장소 고르기 ──
