@@ -136,6 +136,13 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .geobox { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
 .geobox b { font-size: 16px; }
 .geobox .btn { white-space: nowrap; }
-.honly { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; font-weight: 700; color: #0f172a; }
+.honly { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 14px; font-weight: 700; color: #0f172a; }
+.honly label { display: flex; align-items: center; gap: 6px; }
 .honly input { width: 18px; height: 18px; }
 .honly small { font-weight: 400; color: var(--muted); }
+/* 장소 사진 */
+.photos { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 0 12px; padding-bottom: 2px; }
+.photos a { position: relative; flex: 0 0 86%; max-width: 420px; scroll-snap-align: start; border-radius: 14px; overflow: hidden; background: #e2e8f0; }
+.photos a:only-child { flex-basis: 100%; }
+.photos img { display: block; width: 100%; height: 190px; object-fit: cover; }
+.photos span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.6)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
