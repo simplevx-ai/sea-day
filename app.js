@@ -1,5 +1,5 @@
 // 바다 날씨 — 낚시·캠핑·해루질 하기 좋은 날 + 물때표 달력. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -252,6 +252,7 @@ function render() {
   v.innerHTML = `
     ${photoCard(S.spot)}
     ${mapCard(S.spot)}
+    ${S.act === 'haeru' ? speciesCard(S.spot) : ''}
     <div class="best ${best.sc.lv}">${ai} 이번 주 ${an} 하기 가장 좋은 날: <b>${label(best.date)}</b> <span>${best.sc.s}점 · ${best.sc.txt}</span></div>
     <div class="days">${days.map((x) => `<button class="day ${x.date === sel ? 'sel' : ''}" data-d="${x.date}">
       <div class="dl">${label(x.date)}</div><div class="de">${wmo(x.code)[0]}</div>
@@ -300,6 +301,7 @@ function render() {
     <div class="card"><h2>앱 정보</h2><div class="muted">바다 날씨 v${APP_VERSION}<br>폰 홈 화면에 추가: 크롬 ⋮ → '홈 화면에 추가'</div>${window.updButton ? updButton(APP_VERSION) : ''}</div>`;
   v.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
   initMap(S.spot);
+  bindSpecies();
 }
 
 // ── 물때표 달력: 음력으로 물때를 계산해 한 달을 보여 줌. 만조·간조 시각은 예보가 있는 7일만 ──
@@ -420,6 +422,54 @@ async function initMap(sp) {
     if (info) info.innerHTML = `<div class="dirbox"><span class="bigarw" style="transform:rotate(${deg}deg)">⬆</span><div><b>${DIR8[Math.round(deg / 45) % 8]}쪽 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(km < 10 ? 1 : 0) + 'km'}</b><div class="muted small">내 위치 → ${esc(sp.n)} (곧은 거리, 지도 위쪽이 북쪽)</div></div></div>`;
   }
   setTimeout(() => lmap && lmap.invalidateSize(), 200);
+}
+
+// ── 해루질 종류 카드: 장소에서 잡히는 것(문어·낙지·꽃게 등)을 버튼으로, 누르면 간편 설명·제철·금어기·금지체장 ──
+const mmdd = (dt) => dt.getMonth() * 100 + 100 + dt.getDate();
+function speciesState(sp, sea) {
+  const now = new Date(), md = mmdd(now), m = now.getMonth() + 1;
+  const inR = (rs) => (rs || []).some(([a, b]) => (a <= b ? md >= a && md <= b : md >= a || md <= b));
+  let ban = false;
+  if (!sp.banOnly || sp.banOnly.includes(sea)) ban = sea === '제주' && sp.banJ ? inR(sp.banJ) : inR(sp.banR);
+  return { ban, hot: (sp.season || []).includes(m), village: /마을어장 (핵심|대표) 품목/.test(sp.village || '') };
+}
+function speciesCard(spot) {
+  if (!window.SPECIES) return '';
+  const own = (window.CATCH || {})[spot.n];
+  const list = (own || (window.SEA_COMMON || {})[spot.g] || []).filter((k) => SPECIES[k]);
+  if (!list.length) return '';
+  const note = (window.CNOTE || {})[spot.n];
+  return `<div class="card spcard"><h2>🦀 여기서 잡히는 것</h2>
+    <div class="muted small">${own ? '블로그·카페·유튜브·기사에서 이 장소로 확인된 것' : `이 장소 자료는 없어요 — ${esc(spot.g)}에서 흔한 것(참고)`} · 눌러서 설명 보기</div>
+    <div class="spchips">${list.map((k) => { const x = SPECIES[k], st = speciesState(x, spot.g); return `<button class="spchip${st.ban ? ' ban' : ''}" data-sp="${esc(k)}">${x.emoji} ${esc(x.chip || x.k.replace(/\(.*\)/, ''))}${st.ban ? ' <b class="tag r">금어기</b>' : st.hot ? ' <b class="tag g">제철</b>' : ''}${st.village ? ' <b class="tag y">마을어장</b>' : ''}</button>`; }).join('')}</div>
+    <div id="spinfo"></div>
+    ${note ? `<div class="spnote">📝 ${esc(note)}</div>` : ''}
+    <details class="sprules"><summary>📜 해루질 공통 규칙 (도구·벌금·조례)</summary><ul>${(window.HAERU_RULES || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      <div class="muted small">근거: 수산자원관리법·시행령(국가법령정보센터, 2026-12-16 확인). 시·도 고시로 더 엄해질 수 있어요. 현장 안내판·어촌계 안내가 먼저예요.</div></details>
+  </div>`;
+}
+function bindSpecies() {
+  const box = document.getElementById('spinfo'); if (!box) return;
+  document.querySelectorAll('[data-sp]').forEach((b) => (b.onclick = () => {
+    const on = b.classList.contains('on');
+    document.querySelectorAll('[data-sp]').forEach((x) => x.classList.remove('on'));
+    if (on) { box.innerHTML = ''; return; }
+    b.classList.add('on');
+    const x = SPECIES[b.dataset.sp], st = speciesState(x, S.spot.g);
+    const months = (x.season || []).length ? x.season.map((m) => m + '월').join('·') : '해루질 대상으로 권하지 않음';
+    box.innerHTML = `<div class="spdetail">
+      <div class="sph">${x.emoji} <b>${esc(x.k)}</b>${st.ban ? ' <b class="tag r">지금 금어기</b>' : st.hot ? ' <b class="tag g">지금 제철</b>' : ''}</div>
+      <p>${esc(x.desc)}</p>
+      <dl>
+        <dt>사는 곳</dt><dd>${esc(x.where)}</dd>
+        <dt>잘 나오는 달</dt><dd>${esc(months)}</dd>
+        <dt>요령</dt><dd>${esc(x.tip)}</dd>
+        <dt>금어기</dt><dd${st.ban ? ' class="warn"' : ''}>${esc(x.ban)}${x.banNote ? ' · ' + esc(x.banNote) : ''}</dd>
+        <dt>금지 크기</dt><dd>${esc(x.size)}</dd>
+        <dt>마을어장</dt><dd${st.village ? ' class="warn"' : ''}>${esc(x.village)}</dd>
+      </dl>
+      <div class="muted small">근거: ${esc(x.src)}</div></div>`;
+  }));
 }
 
 // 장소별 해루질 주의 (조사: 강원 조례·제주 마을어장 야간 금지·체험장 유료 등)
