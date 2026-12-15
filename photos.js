@@ -1,5 +1,5 @@
-// 장소 사진 — 위키미디어 공용(Wikimedia Commons)의 자유 이용 사진(CC·퍼블릭 도메인). 장소 3km 안에서 찍힌 바다·해변·항구 사진만 눈으로 골랐음(12-12).
-// 사진을 누르면 원본 쪽(저작자·라이선스)이 열림.
+// 장소 사진 — 위키미디어 공용(Wikimedia Commons)의 자유 이용 사진(CC·퍼블릭 도메인). 장소 가까이(대개 3km 안)에서 찍힌 바다·해변·항구 사진만 눈으로 골랐음(12-12, 12-16 추가).
+// d = 장소에서 떨어진 거리(km, 1km 넘을 때만). 사진을 누르면 원본 쪽(저작자·라이선스)이 열림.
 window.PHOTOS = {
  "강화 석모도 민머루": [
   {
@@ -58,6 +58,12 @@ window.PHOTOS = {
    "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Ostrov_Somuuido%2C_Yongyu-dong%2C_Jung_District%2C_In%C4%8Dchon%2C_Ji%C5%BEn%C3%AD_Korea_07.jpg/500px-Ostrov_Somuuido%2C_Yongyu-dong%2C_Jung_District%2C_In%C4%8Dchon%2C_Ji%C5%BEn%C3%AD_Korea_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
    "p": "https://commons.wikimedia.org/wiki/File:Ostrov_Somuuido,_Yongyu-dong,_Jung_District,_In%C4%8Dchon,_Ji%C5%BEn%C3%AD_Korea_07.jpg",
    "a": "File by Fry72 (Karel Frydrýšek) uploaded",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/%EC%86%8C%EB%AC%B4%EC%9D%98%EB%8F%84.jpg/500px-%EC%86%8C%EB%AC%B4%EC%9D%98%EB%8F%84.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%EC%86%8C%EB%AC%B4%EC%9D%98%EB%8F%84.jpg",
+   "a": "Gongoni",
    "l": "CC BY-SA 4.0"
   }
  ],
@@ -611,6 +617,27 @@ window.PHOTOS = {
    "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8(HK_Woo)_(4).jpg",
    "a": "우한길(HK Woo)",
    "l": "CC BY 3.0"
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio.jpg/500px-%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio.jpg",
+   "a": "우한길(HK Woo)",
+   "l": "CC BY 3.0",
+   "d": 1.4
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29.jpg/500px-%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8(HK_Woo).jpg",
+   "a": "우한길(HK Woo)",
+   "l": "CC BY 3.0",
+   "d": 1.4
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29_%283%29.jpg/500px-%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8(HK_Woo)_(3).jpg",
+   "a": "우한길(HK Woo)",
+   "l": "CC BY 3.0",
+   "d": 1.4
   }
  ],
  "삼척": [
@@ -817,6 +844,19 @@ window.PHOTOS = {
    "p": "https://commons.wikimedia.org/wiki/File:Jeju_Island_(53854555988).jpg",
    "a": "David Lee from Redmond, WA, USA",
    "l": "CC BY 2.0"
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Tree_on_the_Rocks_%28%EB%B0%94%EC%9C%84_%EB%82%98%EB%AC%B4%29_-_panoramio.jpg/500px-Tree_on_the_Rocks_%28%EB%B0%94%EC%9C%84_%EB%82%98%EB%AC%B4%29_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Tree_on_the_Rocks_(%EB%B0%94%EC%9C%84_%EB%82%98%EB%AC%B4)_-_panoramio.jpg",
+   "a": "골뱅이",
+   "l": "CC BY-SA 3.0",
+   "d": 2.2
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Jeongbang_1_Jeju_Island_%EC%A0%9C%EC%A3%BC%EB%8F%84.jpg/500px-Jeongbang_1_Jeju_Island_%EC%A0%9C%EC%A3%BC%EB%8F%84.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Jeongbang_1_Jeju_Island_%EC%A0%9C%EC%A3%BC%EB%8F%84.jpg",
+   "a": "Justin De La Ornellas from China Town, H",
+   "l": "CC BY 2.0"
   }
  ],
  "제주 함덕": [
@@ -915,6 +955,162 @@ window.PHOTOS = {
    "p": "https://commons.wikimedia.org/wiki/File:%EC%84%9C%EB%B9%88%EB%B0%B1%EC%82%AC.JPG",
    "a": "Bohyunlee",
    "l": "CC BY-SA 4.0"
+  }
+ ],
+ "안산 대부도 구봉도": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Sihwa_Sea_Wall_Sluice_%283704382892%29.jpg/500px-Sihwa_Sea_Wall_Sluice_%283704382892%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Sihwa_Sea_Wall_Sluice_(3704382892).jpg",
+   "a": "Seongbin Im from Seoul, Korea, Republic ",
+   "l": "CC BY-SA 2.0",
+   "d": 2.3
+  }
+ ],
+ "옹진 영흥도 노가리해변": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B0%84%EC%A1%B0%EB%95%8C_%EC%82%AC%EC%A7%84_-_panoramio.jpg/500px-%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B0%84%EC%A1%B0%EB%95%8C_%EC%82%AC%EC%A7%84_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B0%84%EC%A1%B0%EB%95%8C_%EC%82%AC%EC%A7%84_-_panoramio.jpg",
+   "a": "스팅거",
+   "l": "CC BY 3.0",
+   "d": 3.0
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B4%91%EC%96%B4_%ED%8F%AC%EC%9D%B8%ED%8A%B8_-_panoramio.jpg/500px-%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B4%91%EC%96%B4_%ED%8F%AC%EC%9D%B8%ED%8A%B8_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B4%91%EC%96%B4_%ED%8F%AC%EC%9D%B8%ED%8A%B8_-_panoramio.jpg",
+   "a": "스팅거",
+   "l": "CC BY 3.0",
+   "d": 3.0
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B0%84%EC%A1%B0%EB%95%8C_%EC%82%AC%EC%A7%84_-_panoramio_-_%EC%8A%A4%ED%8C%85%EA%B1%B0.jpg/500px-%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B0%84%EC%A1%B0%EB%95%8C_%EC%82%AC%EC%A7%84_-_panoramio_-_%EC%8A%A4%ED%8C%85%EA%B1%B0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%EC%8B%A0%EB%85%B8%EB%A3%A8_%EA%B0%84%EC%A1%B0%EB%95%8C_%EC%82%AC%EC%A7%84_-_panoramio_-_%EC%8A%A4%ED%8C%85%EA%B1%B0.jpg",
+   "a": "스팅거",
+   "l": "CC BY 3.0",
+   "d": 3.0
+  }
+ ],
+ "옹진 선재도": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Fishing_ships_in_Daebudo.jpg/500px-Fishing_ships_in_Daebudo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Fishing_ships_in_Daebudo.jpg",
+   "a": "Shinae Hyun",
+   "l": "CC BY-SA 4.0",
+   "d": 2.8
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/A_bridge_in_Daebudo.jpg/500px-A_bridge_in_Daebudo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:A_bridge_in_Daebudo.jpg",
+   "a": "Shinae Hyun",
+   "l": "Public domain",
+   "d": 2.8
+  }
+ ],
+ "안산 대부도 흘곶": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Tando_Port_%28107275677%29.jpeg/500px-Tando_Port_%28107275677%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Tando_Port_(107275677).jpeg",
+   "a": "Dongsu Kim",
+   "l": "CC BY 3.0",
+   "d": 3.4
+  }
+ ],
+ "태안 청포대": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg/500px-Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg",
+   "a": "Chanilim714",
+   "l": "CC BY-SA 3.0"
+  }
+ ],
+ "태안 마검포": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg/500px-Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg",
+   "a": "Chanilim714",
+   "l": "CC BY-SA 3.0",
+   "d": 2.8
+  }
+ ],
+ "태안 곰섬": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg/500px-Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Sunset_%EC%84%9C%EC%82%B0_Korea_-_panoramio.jpg",
+   "a": "Chanilim714",
+   "l": "CC BY-SA 3.0",
+   "d": 3.5
+  }
+ ],
+ "서천 월하성": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Byeonsan-bando_National_Park_with_Wave_3.jpg/500px-Byeonsan-bando_National_Park_with_Wave_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Byeonsan-bando_National_Park_with_Wave_3.jpg",
+   "a": "Mailzzang+aus",
+   "l": "CC BY-SA 3.0",
+   "d": 2.1
+  }
+ ],
+ "완도 청산도 신당": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/%EC%9D%BC%EC%B6%9C%EC%9D%84_%EA%B8%B0%EB%8B%A4%EB%A6%AC%EB%A9%B0.jpg/500px-%EC%9D%BC%EC%B6%9C%EC%9D%84_%EA%B8%B0%EB%8B%A4%EB%A6%AC%EB%A9%B0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%EC%9D%BC%EC%B6%9C%EC%9D%84_%EA%B8%B0%EB%8B%A4%EB%A6%AC%EB%A9%B0.jpg",
+   "a": "Photo and Share CC",
+   "l": "CC BY 2.0",
+   "d": 3.3
+  }
+ ],
+ "남해 냉천": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Namhae_Bridge.jpg/500px-Namhae_Bridge.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Namhae_Bridge.jpg",
+   "a": "Catherine from Seoul, ROK",
+   "l": "Public domain",
+   "d": 3.2
+  }
+ ],
+ "남해 은점": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Namhae_Gun_County_14_%2816701268575%29.jpg/500px-Namhae_Gun_County_14_%2816701268575%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Namhae_Gun_County_14_(16701268575).jpg",
+   "a": "Republic of Korea from Seoul, Republic o",
+   "l": "CC BY-SA 2.0",
+   "d": 1.6
+  }
+ ],
+ "울산 간절곶": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/%EA%B0%84%EC%A0%88%EA%B3%B6%ED%92%8D%EA%B2%BD_-_panoramio.jpg/500px-%EA%B0%84%EC%A0%88%EA%B3%B6%ED%92%8D%EA%B2%BD_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%EA%B0%84%EC%A0%88%EA%B3%B6%ED%92%8D%EA%B2%BD_-_panoramio.jpg",
+   "a": "유리오빠",
+   "l": "CC BY 3.0"
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Ganjeolgot%2C_Ulsan_on_August_16th%2C_2018.jpg/500px-Ganjeolgot%2C_Ulsan_on_August_16th%2C_2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:Ganjeolgot,_Ulsan_on_August_16th,_2018.jpg",
+   "a": "Choi2451",
+   "l": "CC BY-SA 4.0"
+  }
+ ],
+ "삼척 갈남": [
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29_%282%29.jpg/500px-%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8(HK_Woo)_(2).jpg",
+   "a": "우한길(HK Woo)",
+   "l": "CC BY 3.0",
+   "d": 1.0
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio.jpg/500px-%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio.jpg",
+   "a": "우한길(HK Woo)",
+   "l": "CC BY 3.0",
+   "d": 1.1
+  },
+  {
+   "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29.jpg/500px-%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8%28HK_Woo%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "p": "https://commons.wikimedia.org/wiki/File:%ED%95%9C%EA%B5%AD%EC%9D%98_%EB%82%98%ED%8F%B4%EB%A6%AC_%EC%9E%A5%ED%98%B8_-_panoramio_-_%EC%9A%B0%ED%95%9C%EA%B8%B8(HK_Woo).jpg",
+   "a": "우한길(HK Woo)",
+   "l": "CC BY 3.0",
+   "d": 1.1
   }
  ]
 };

@@ -1,5 +1,5 @@
 // 바다 날씨 — 낚시·캠핑·해루질 하기 좋은 날 + 물때표 달력. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8.0';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -251,6 +251,7 @@ function render() {
       : '';
   v.innerHTML = `
     ${photoCard(S.spot)}
+    ${mapCard(S.spot)}
     <div class="best ${best.sc.lv}">${ai} 이번 주 ${an} 하기 가장 좋은 날: <b>${label(best.date)}</b> <span>${best.sc.s}점 · ${best.sc.txt}</span></div>
     <div class="days">${days.map((x) => `<button class="day ${x.date === sel ? 'sel' : ''}" data-d="${x.date}">
       <div class="dl">${label(x.date)}</div><div class="de">${wmo(x.code)[0]}</div>
@@ -298,6 +299,7 @@ function render() {
     </div>
     <div class="card"><h2>앱 정보</h2><div class="muted">바다 날씨 v${APP_VERSION}<br>폰 홈 화면에 추가: 크롬 ⋮ → '홈 화면에 추가'</div>${window.updButton ? updButton(APP_VERSION) : ''}</div>`;
   v.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
+  initMap(S.spot);
 }
 
 // ── 물때표 달력: 음력으로 물때를 계산해 한 달을 보여 줌. 만조·간조 시각은 예보가 있는 7일만 ──
@@ -354,7 +356,70 @@ function renderCal(v) {
 function photoCard(sp) {
   const ps = (window.PHOTOS || {})[sp.n];
   if (!ps || !ps.length) return '';
-  return `<div class="photos">${ps.map((x) => `<a href="${esc(x.p)}" target="_blank" rel="noopener"><img src="${esc(x.u)}" alt="${esc(sp.n)} 사진" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>📷 ${esc(x.a || '작자 미상')} · ${esc(x.l)}</span></a>`).join('')}</div>`;
+  return `<div class="photos">${ps.map((x) => `<a href="${esc(x.p)}" target="_blank" rel="noopener"><img src="${esc(x.u)}" alt="${esc(sp.n)} 사진" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>📷 ${x.d ? `약 ${x.d}km 옆에서 · ` : ''}${esc(x.a || '작자 미상')} · ${esc(x.l)}</span></a>`).join('')}</div>`;
+}
+
+// ── 포인트 지도: 장소를 누르면 지도에 포인트를 표시하고, 내 위치가 있으면 화살표·거리·방향으로 안내 ──
+// 지도: Leaflet + OpenStreetMap(키 없음). 길찾기는 카카오맵·네이버 지도·구글 지도 앱/웹으로 넘김
+let myPos = null, lmap = null;
+const DIR8 = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+function bearing(a, b) { const r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return (Math.atan2(y, x) / r + 360) % 360; }
+function kmBetween(a, b) { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function mapCard(sp) {
+  if (!sp || sp.lat == null) return '';
+  const kind = sp.h ? '🦀 해루질 포인트' : sp.b ? '⚓ 방파제' : '📍 바다 장소';
+  const nm = encodeURIComponent(sp.n);
+  return `<div class="card mapcard"><h2>🗺️ ${kind} 위치</h2>
+    <div id="lmap" class="lmap"><div class="muted center" style="padding-top:80px">지도를 불러오는 중…</div></div>
+    <div id="mapinfo" class="mapinfo">${myPos ? '' : '<button class="btn" data-mypos>📍 내 위치에서 화살표로 보기</button>'}</div>
+    <div class="maplinks">
+      <a class="btn" target="_blank" rel="noopener" href="https://map.kakao.com/link/to/${nm},${sp.lat},${sp.lon}">카카오맵 길찾기</a>
+      <a class="btn" href="nmap://route/car?dlat=${sp.lat}&dlng=${sp.lon}&dname=${nm}&appname=simplevx-ai.github.io">네이버 지도 앱</a>
+      <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${sp.lat},${sp.lon}">구글 지도</a>
+    </div>
+    <div class="muted small">빨간 표시가 ${sp.h ? '해루질 포인트' : '장소'}예요. 위치는 <b>대략</b>이라 현장 안내판·통제 구역을 꼭 확인하세요.${sp.h ? ' 해루질은 간조 때 드러나는 갯벌·바위 쪽으로 들어가고, 밀물 전에 화살표 반대로 나오세요.' : ''}</div>
+  </div>`;
+}
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (loadLeaflet.p) return loadLeaflet.p;
+  loadLeaflet.p = new Promise((ok, no) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c);
+    const j = document.createElement('script'); j.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; j.onload = ok; j.onerror = no; document.head.appendChild(j);
+  });
+  return loadLeaflet.p;
+}
+async function initMap(sp) {
+  const box = document.getElementById('lmap'); if (!box) return;
+  const btn = document.querySelector('[data-mypos]');
+  if (btn) btn.onclick = () => {
+    if (!navigator.geolocation) return toast('위치를 쓸 수 없는 기기예요');
+    btn.textContent = '📍 위치를 찾는 중…';
+    navigator.geolocation.getCurrentPosition((pos) => { myPos = { lat: pos.coords.latitude, lon: pos.coords.longitude }; initMap(sp); const i = document.getElementById('mapinfo'); if (i && i.querySelector('[data-mypos]')) i.querySelector('[data-mypos]').remove(); },
+      () => { btn.textContent = '📍 내 위치에서 화살표로 보기'; toast('위치 권한을 허용해 주세요'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
+  };
+  try { await loadLeaflet(); } catch (e) { box.innerHTML = '<div class="muted center" style="padding-top:80px">지도를 못 불러왔어요 (인터넷 확인)</div>'; return; }
+  if (!document.body.contains(box)) return;
+  if (lmap) { try { lmap.remove(); } catch (e) {} lmap = null; }
+  box.innerHTML = '';
+  const pt = [sp.lat, sp.lon];
+  lmap = L.map(box, { zoomControl: true, attributionControl: true }).setView(pt, 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(lmap);
+  // 포인트: 퍼지는 원 + 큰 빨간 표시 + 아래를 가리키는 화살표 말풍선
+  L.circle(pt, { radius: 250, color: '#ef4444', weight: 2, fillColor: '#ef4444', fillOpacity: 0.12, dashArray: '6 6' }).addTo(lmap);
+  L.marker(pt, { icon: L.divIcon({ className: '', html: '<div class="pin"><span class="pulse"></span><span class="dot"></span></div>', iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(lmap);
+  L.marker(pt, { icon: L.divIcon({ className: '', html: `<div class="callout">${sp.h ? '🦀 해루질 포인트' : sp.b ? '⚓ 방파제' : '📍 여기'}<b>⬇</b></div>`, iconSize: [140, 56], iconAnchor: [70, 74] }), interactive: false }).addTo(lmap);
+  const info = document.getElementById('mapinfo');
+  if (myPos) {
+    const me = [myPos.lat, myPos.lon], km = kmBetween(myPos, sp), deg = bearing(myPos, sp);
+    L.marker(me, { icon: L.divIcon({ className: '', html: '<div class="me">나</div>', iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(lmap);
+    L.polyline([me, pt], { color: '#2563eb', weight: 4, dashArray: '10 8' }).addTo(lmap);
+    // 선 위 화살표 3개 (포인트 쪽을 가리킴)
+    [0.3, 0.55, 0.8].forEach((t) => L.marker([me[0] + (pt[0] - me[0]) * t, me[1] + (pt[1] - me[1]) * t], { icon: L.divIcon({ className: '', html: `<div class="arw" style="transform:rotate(${deg - 90}deg)">➤</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }), interactive: false }).addTo(lmap));
+    lmap.fitBounds([me, pt], { padding: [40, 60], maxZoom: 16 });
+    if (info) info.innerHTML = `<div class="dirbox"><span class="bigarw" style="transform:rotate(${deg}deg)">⬆</span><div><b>${DIR8[Math.round(deg / 45) % 8]}쪽 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(km < 10 ? 1 : 0) + 'km'}</b><div class="muted small">내 위치 → ${esc(sp.n)} (곧은 거리, 지도 위쪽이 북쪽)</div></div></div>`;
+  }
+  setTimeout(() => lmap && lmap.invalidateSize(), 200);
 }
 
 // 장소별 해루질 주의 (조사: 강원 조례·제주 마을어장 야간 금지·체험장 유료 등)
@@ -367,6 +432,13 @@ function haeruRule(sp) {
 }
 
 // ── 장소 고르기 ──
+// 지역(시·군) = 장소 이름의 첫 낱말 (예: '포항 구룡포' → 포항). 바다 묶음 안에서 지도 순서대로
+const regionOf = (s) => (s && s.n ? s.n.split(' ')[0] : '');
+function regionsOf(g) {
+  const m = new Map();
+  SPOTS.filter((s) => s.g === g).forEach((s) => { const r = regionOf(s); if (!m.has(r)) m.set(r, []); m.get(r).push(s); });
+  return [...m].map(([name, list]) => ({ name, list }));
+}
 function openPicker() {
   const p = $('#picker');
   const groups = ['서해', '남해', '동해', '제주'];
@@ -375,14 +447,35 @@ function openPicker() {
     <form id="gf" class="sbox"><input id="gq" placeholder="바다 이름 찾기 (예: 대부도, 애월)"><button class="btn">찾기</button></form>
     <div id="gres"></div>
     <div class="honly"><label><input type="checkbox" id="honly"> 🦀 해루질 장소만 (${SPOTS.filter((s) => s.h).length}곳)</label><label><input type="checkbox" id="bonly"> ⚓ 방파제만 (${SPOTS.filter((s) => s.b).length}곳)</label></div>
-    ${groups.map((g) => `<div class="pg">${g}</div><div class="pl">${SPOTS.filter((s) => s.g === g).map((s) => `<button data-spot="${esc(s.n)}" class="${s.n === S.spot.n ? 'on' : ''}">${s.h ? '🦀 ' : s.b ? '⚓ ' : ''}${(window.PHOTOS || {})[s.n] ? '📷' : ''}${esc(s.n)}</button>`).join('')}</div>`).join('')}`;
+    ${groups.map((g) => { const rs = regionsOf(g); return `<div class="pg">${g} <small>${rs.length}개 지역 · ${SPOTS.filter((s) => s.g === g).length}곳</small></div>
+      <div class="rgs">${rs.map((r) => `<button class="rg${r.name === regionOf(S.spot) && S.spot.g === g ? ' on' : ''}" data-rg="${esc(g + '|' + r.name)}">${esc(r.name)} <small>${r.list.length}</small></button>`).join('')}</div>
+      ${rs.map((r) => `<div class="pl" data-rgl="${esc(g + '|' + r.name)}"${r.name === regionOf(S.spot) && S.spot.g === g ? '' : ' hidden'}><div class="rh">📍 ${esc(r.name)} <small>${r.list.length}곳</small></div>${r.list.map((s) => `<button data-spot="${esc(s.n)}" class="${s.n === S.spot.n ? 'on' : ''}">${s.h ? '🦀 ' : s.b ? '⚓ ' : ''}${(window.PHOTOS || {})[s.n] ? '📷' : ''}${esc(s.n)}</button>`).join('')}</div>`).join('')}`; }).join('')}`;
   p.hidden = false;
   const pick = (s) => { S.spot = s; save(); p.hidden = true; data = null; sel = null; refresh(); };
   p.querySelector('[data-close]').onclick = () => (p.hidden = true);
   p.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => pick(SPOTS.find((s) => s.n === b.dataset.spot))));
   // 글자를 넣는 대로 아래 목록에서 바로 걸러 보여 주기
   $('#honly').onchange = $('#bonly').onchange = () => $('#gq').oninput();
-  $('#gq').oninput = () => { const q = $('#gq').value.trim().replace(/\s/g, ''); const ho = $('#honly').checked, bo = $('#bonly').checked; p.querySelectorAll('.pl').forEach((pl) => { let n = 0; pl.querySelectorAll('[data-spot]').forEach((b) => { const sp = SPOTS.find((x) => x.n === b.dataset.spot); const ok = (!q || b.dataset.spot.replace(/\s/g, '').includes(q)) && ((!ho && !bo) || (ho && sp && sp.h) || (bo && sp && sp.b)); b.hidden = !ok; if (ok) n++; }); pl.hidden = !n; pl.previousElementSibling.hidden = !n; }); };
+  // 지역 버튼: 누르면 그 지역(시·군) 장소만 펼침, 다시 누르면 접음
+  p.querySelectorAll('[data-rg]').forEach((b) => (b.onclick = () => {
+    const key = b.dataset.rg, g = key.split('|')[0], open = !b.classList.contains('on');
+    p.querySelectorAll('[data-rg]').forEach((x) => { if (x.dataset.rg.startsWith(g + '|')) x.classList.toggle('on', open && x === b); });
+    p.querySelectorAll('[data-rgl]').forEach((pl) => { if (pl.dataset.rgl.startsWith(g + '|')) pl.hidden = !(open && pl.dataset.rgl === key); });
+  }));
+  // 글자를 넣거나 해루질·방파제만 고르면: 지역 버튼 대신 맞는 장소를 지역별로 모두 펼쳐 보여 줌
+  $('#gq').oninput = () => {
+    const q = $('#gq').value.trim().replace(/\s/g, ''); const ho = $('#honly').checked, bo = $('#bonly').checked; const filt = !!(q || ho || bo); const rExact = q && SPOTS.some((x) => regionOf(x) === q); // '포항'처럼 지역 이름을 그대로 넣으면 그 지역만
+    p.querySelectorAll('.rgs').forEach((x) => (x.hidden = filt));
+    p.querySelectorAll('.pg').forEach((x) => (x.hidden = false));
+    const shownG = {};
+    p.querySelectorAll('[data-rgl]').forEach((pl) => {
+      let n = 0; const rname = pl.dataset.rgl.split('|')[1].replace(/\s/g, '');
+      pl.querySelectorAll('[data-spot]').forEach((b) => { const sp = SPOTS.find((x) => x.n === b.dataset.spot); const ok = (!q || (rExact ? rname === q : b.dataset.spot.replace(/\s/g, '').includes(q) || rname.includes(q))) && ((!ho && !bo) || (ho && sp && sp.h) || (bo && sp && sp.b)); b.hidden = !ok; if (ok) n++; });
+      if (filt) { pl.hidden = !n; if (n) shownG[pl.dataset.rgl.split('|')[0]] = 1; }
+      else pl.hidden = !p.querySelector(`[data-rg="${CSS.escape(pl.dataset.rgl)}"].on`);
+    });
+    if (filt) p.querySelectorAll('.pg').forEach((x) => (x.hidden = !shownG[x.firstChild.textContent.trim()]));
+  };
   const seaOf = (lat, lon) => ((lat >= 34.6 && lon < 127.0) || (lat >= 34.1 && lat < 34.6 && lon < 126.45) ? 7 : 8); // 서해(7물때식): 경기·충남·전북·전남 서쪽 바다
   // 지금 내 위치: 지역 이름(동·읍·면)을 찾아 보여 주고, 가까운 바다 장소도 함께 보여 줌
   const kmTo = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
