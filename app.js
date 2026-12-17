@@ -1,5 +1,5 @@
 // 바다 날씨 — 낚시·캠핑·해루질 하기 좋은 날 + 물때표 달력. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -386,8 +386,8 @@ function loadLeaflet() {
   if (window.L) return Promise.resolve();
   if (loadLeaflet.p) return loadLeaflet.p;
   loadLeaflet.p = new Promise((ok, no) => {
-    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c);
-    const j = document.createElement('script'); j.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; j.onload = ok; j.onerror = no; document.head.appendChild(j);
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'lib/leaflet.css'; document.head.appendChild(c);
+    const j = document.createElement('script'); j.src = 'lib/leaflet.js'; j.onload = ok; j.onerror = no; document.head.appendChild(j);
   });
   return loadLeaflet.p;
 }
