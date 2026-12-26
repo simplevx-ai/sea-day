@@ -1,10 +1,10 @@
 // 바다 날씨 — 낚시·캠핑·해루질 하기 좋은 날 + 물때표 달력. 자료: Open-Meteo(날씨·파고·수온·바다 높이, 키 없음), 물때는 음력으로 계산
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '1.9.3';
 const KEY = 'sea-day-state';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = (() => { try { return Object.assign({ spot: null, act: 'fish', cache: {} }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { spot: null, act: 'fish', cache: {} }; } })();
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, S, { cache: {} }))); } catch (e2) { /* 저장 공간이 꽉 차도 화면은 계속 동작 */ } } };
 if (!S.spot) S.spot = SPOTS.find((s) => s.n === '부산 해운대');
 if (S.act === 'swim') S.act = 'haeru'; // 바다수영은 해루질로 합침 (v1.5.0)
 let toastT;
@@ -32,13 +32,28 @@ function mulddae(lday, sea) {
 }
 
 // ── 자료 받기 ──
-async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error('응답 ' + r.status); const j = await r.json(); if (j.error) throw new Error(j.reason || '오류'); return j; }
-async function load(spot) {
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw Object.assign(new Error(`예보 서버가 지금 답을 못 주고 있어요 (${r.status})`), { status: r.status });
+  let j = null; try { j = await r.json(); } catch (e) { /* 엉뚱한 글이 오거나 받다가 끊김 */ }
+  if (!j || j.error) throw new Error('예보 서버가 엉뚱한 답을 보냈어요');
+  return j;
+}
+// 빈 답({})을 예보로 착각하지 않게 모양을 확인한다
+const has = (o, ks) => !!o && ks.every((k) => Array.isArray(o[k]));
+const okF = (f) => !!f && has(f.hourly, ['time', 'temperature_2m', 'precipitation_probability', 'precipitation', 'weather_code', 'wind_speed_10m', 'wind_gusts_10m', 'uv_index']) && has(f.daily, ['time', 'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max', 'precipitation_sum', 'wind_speed_10m_max', 'wind_gusts_10m_max', 'uv_index_max', 'sunrise', 'sunset']) && f.daily.time.length > 0;
+const okM = (m) => !!m && has(m.hourly, ['time', 'wave_height', 'wave_period', 'sea_surface_temperature', 'sea_level_height_msl']);
+// old: 앞서 받아 둔 예보(바다 자료만 못 받으면 그 값을 씀) · first: 바다 자료가 늦을 때 날씨부터 넘겨줄 곳
+async function load(spot, old, first) {
   const q = `latitude=${spot.lat}&longitude=${spot.lon}&timezone=Asia%2FSeoul`;
   const fUrl = `https://api.open-meteo.com/v1/forecast?${q}&forecast_days=7&wind_speed_unit=ms&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset`;
   const mUrl = `https://marine-api.open-meteo.com/v1/marine?${q}&forecast_days=7&past_days=1&hourly=wave_height,wave_period,swell_wave_height,sea_surface_temperature,sea_level_height_msl,ocean_current_velocity`;
-  const [f, m] = await Promise.all([getJSON(fUrl), getJSON(mUrl).catch(() => null)]);
-  return { f, m, at: Date.now() };
+  const sea = getJSON(mUrl).then((m) => (okM(m) ? { m, sea: '' } : { m: null, sea: 'fail' }), (e) => ({ m: null, sea: e.status === 400 ? '' : 'fail' })); // 400 = 그 위치에 바다 자료가 없음
+  const f = await getJSON(fUrl);
+  if (!okF(f)) throw new Error('예보 서버가 빈 답을 보냈어요');
+  const t = first && setTimeout(() => first({ f, m: null, sea: 'wait', at: Date.now() }), 1500);
+  const s = await sea; clearTimeout(t);
+  return { f, m: s.m || (s.sea && old && old.m) || null, sea: s.sea, at: Date.now() };
 }
 
 // ── 하루 정리 ──
@@ -123,9 +138,9 @@ function score(act, d, hasSea) {
   const r = []; let s = 100;
   const minus = (n, why) => { s -= n; r.push(why); };
   if (d.thunder) minus(act === 'haeru' ? 80 : 50, '⛈ 천둥 번개 예보 — 물가·갯벌은 특히 위험');
-  if (act !== 'camp' && act !== 'haeru' && !hasSea) r.push('ℹ️ 이 위치는 바다 자료가 없어요 (내륙)');
+  if (act !== 'camp' && act !== 'haeru' && !hasSea) r.push(data.sea ? '🌊 파고를 아직 못 받아서 점수에 빠져 있어요' : 'ℹ️ 이 위치는 바다 자료가 없어요 (내륙)');
   if (act === 'haeru') {
-    if (!hasSea) minus(100, '🏞 바다가 아닌 곳이라 해루질 점수를 낼 수 없어요');
+    if (!hasSea) minus(100, data.sea ? '🌊 파고·물때를 아직 못 받아서 해루질 점수를 낼 수 없어요' : '🏞 바다가 아닌 곳이라 해루질 점수를 낼 수 없어요');
     else {
       // 1) 물이 얼마나 빠지나: 물때 + 그날 바다 높이 차이
       if (d.md) {
@@ -171,16 +186,33 @@ function score(act, d, hasSea) {
 }
 
 const ACTS = { fish: ['🎣', '낚시'], camp: ['⛺', '캠핑'], haeru: ['🦀', '해루질'], cal: ['📅', '물때표'] };
-let data = null, sel = null, busy = false;
+let data = null, sel = null, busy = false, err = '', reqNo = 0;
 
 async function refresh(force) {
+  const no = ++reqNo; // 장소를 바꾸거나 다시 누르면 앞 요청의 늦은 답은 버린다
   const key = S.spot.lat.toFixed(3) + ',' + S.spot.lon.toFixed(3);
-  const c = S.cache[key];
-  if (!force && c && Date.now() - c.at < 30 * 60 * 1000) { data = c; render(); return; }
-  busy = true; render();
-  try { data = await load(S.spot); S.cache = { [key]: data }; save(); }
-  catch (e) { if (c) { data = c; toast('인터넷이 안 돼서 저장된 예보를 보여 드려요'); } else toast('예보를 받지 못했어요: ' + e.message); }
+  let c = (S.cache || {})[key]; if (!c || !okF(c.f) || !c.f.daily.time.some((x) => x >= todayStr())) c = null;
+  if (c) data = c; // 받아 둔 예보가 있으면 그것부터 보여 준다
+  err = ''; busy = !(c && !force && !c.sea && Date.now() - c.at < 30 * 60 * 1000); render();
+  if (!busy) return;
+  try {
+    const d = await load(S.spot, c, c ? null : (part) => { if (no === reqNo) { data = part; render(); } });
+    if (no !== reqNo) return;
+    data = d; S.cache = { [key]: d }; save();
+  } catch (e) {
+    if (no !== reqNo) return;
+    err = /[가-힣]/.test(e.message) ? e.message : '인터넷 연결을 확인해 주세요';
+  }
   busy = false; render();
+}
+// 화면 맨 위 알림 칸: 새로 받는 중 · 못 받음 · 파고만 못 받음 (다시 받기 단추는 맨 아래에서 한꺼번에 연결)
+const RETRY = '<button class="btn primary block" data-retry style="margin-top:10px">🔄 다시 받기</button>';
+function netNote(hasSea) {
+  const at = new Date(data.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (busy) return data.sea === 'wait' ? '<div class="card"><b>⏳ 파고·물때를 받는 중…</b><div class="muted small">날씨부터 보여 드려요. 점수에는 아직 파고가 빠져 있어요.</div></div>' : `<div class="card"><b>⏳ 새 예보를 받는 중…</b><div class="muted small">아래는 ${at}에 받은 예보예요.</div></div>`;
+  if (err) return `<div class="card"><b>⚠️ 새 예보를 받지 못했어요</b><div class="muted small">${esc(err)}<br>아래는 ${at}에 받은 예보예요.</div>${RETRY}</div>`;
+  if (data.sea) return `<div class="card"><b>⚠️ 파고·물때를 받지 못했어요</b><div class="muted small">${hasSea ? '날씨는 새것이고, 파고·물때는 앞서 받은 값이에요.' : '날씨만 보여 드려요. 점수에 파고가 빠져 있으니 바다에 나가기 전에 꼭 다시 받아 보세요.'}</div>${RETRY}</div>`;
+  return '';
 }
 
 function tideSvg(d) {
@@ -237,9 +269,10 @@ function render() {
   document.querySelectorAll('.acts button').forEach((b) => b.classList.toggle('on', b.dataset.act === S.act));
   $('#spotName').textContent = S.spot.n;
   if (S.act === 'cal') return renderCal(v);
-  if (!data) { v.innerHTML = `<div class="card center">${busy ? '⏳ 예보를 받는 중…' : '예보가 없어요. 🔄 눌러 주세요'}</div>`; return; }
+  if (!data) { v.innerHTML = `<div class="card center">${busy ? '⏳ 예보를 받는 중…' : `<b>예보를 받지 못했어요</b><div class="muted" style="margin-top:6px">${esc(err || '인터넷 연결을 확인해 주세요')}</div>${RETRY}`}</div>`; return; }
   const hasSea = !!(data.m && data.m.hourly && data.m.hourly.wave_height && data.m.hourly.wave_height.some((x) => x != null));
-  const days = data.f.daily.time.map((dt) => { const d = dayStats(data, dt); const l = lunar(dt); d.lunar = l; d.md = mulddae(l && l.d, S.spot.sea); d.sc = score(S.act, d, hasSea); return d; });
+  const t0 = todayStr(), left = data.f.daily.time.filter((x) => x >= t0); // 어제 받아 둔 예보면 지난날은 뺀다
+  const days = (left.length ? left : data.f.daily.time).map((dt) => { const d = dayStats(data, dt); const l = lunar(dt); d.lunar = l; d.md = mulddae(l && l.d, S.spot.sea); d.sc = score(S.act, d, hasSea); return d; });
   if (!sel || !days.some((d) => d.date === sel)) sel = days[0].date;
   const best = days.slice().sort((a, b) => b.sc.s - a.sc.s)[0];
   const d = days.find((x) => x.date === sel);
@@ -250,6 +283,7 @@ function render() {
     : S.act === 'camp' ? `해 뜨는 시각 ${esc(d.sunrise)} · 해 지는 시각 ${esc(d.sunset)} · 밤 최저 ${f0(d.tmin)}℃`
       : '';
   v.innerHTML = `
+    ${netNote(hasSea)}
     ${photoCard(S.spot)}
     ${mapCard(S.spot)}
     ${S.act === 'haeru' ? speciesCard(S.spot) : ''}
@@ -277,12 +311,12 @@ function render() {
       ${d.md ? `<div class="mul"><div><b>${esc(d.md.name)}</b><span>물때 (${S.spot.sea === 7 ? '서해 7물때식' : '남·동해 8물때식'})</span></div><div><b>${esc(d.md.strength.split(' ')[0])}</b><span>${esc((d.md.strength.match(/\((.*)\)/) || [])[1] || '')}</span></div></div>` : ''}
       ${d.tides.length ? `<div class="tides">${d.tides.map((t) => `<div class="${t.type === '만조' ? 'hi' : 'lo'}"><span>${t.type}</span><b>${t.time}</b><small>${t.h > 0 ? '+' : ''}${t.h.toFixed(2)}m</small></div>`).join('')}</div>${tideSvg(d)}
         <div class="muted small">만조·간조 시각은 바다 예보 모델 값이라 실제와 30분 이상 다를 수 있어요. 갯벌·바닷길은 꼭 국립해양조사원 물때표로 확인하세요.</div>` : '<div class="muted">이 위치는 만조·간조 자료가 없어요.</div>'}
-    </div>` : `<div class="card muted">🏞 바다가 아닌 곳이라 물때·파고·수온은 없어요. 날씨만 보여 드려요.</div>`}
+    </div>` : data.sea ? '' : `<div class="card muted">🏞 바다가 아닌 곳이라 물때·파고·수온은 없어요. 날씨만 보여 드려요.</div>`}
     <div class="card"><h2>📊 이날 한눈에</h2>
       <div class="grid4">
         <div><b>${f0(d.tmax)}° / ${f0(d.tmin)}°</b><span>최고 / 최저</span></div>
         <div><b>${d.pop ?? '-'}%</b><span>비 올 확률${d.rain ? ` · ${d.rain.toFixed(1)}mm` : ''}</span></div>
-        <div><b>${d.wind.toFixed(1)}m/s</b><span>바람 (돌풍 ${f0(d.gust)})</span></div>
+        <div><b>${d.wind != null ? d.wind.toFixed(1) : '-'}m/s</b><span>바람 (돌풍 ${f0(d.gust)})</span></div>
         <div><b>${d.wave != null ? d.wave.toFixed(1) + 'm' : '-'}</b><span>낮 최고 파고</span></div>
         <div><b>${d.sst != null ? d.sst.toFixed(1) + '℃' : '-'}</b><span>바다 수온</span></div>
         <div><b>${d.uv != null ? f0(d.uv) : '-'}</b><span>자외선</span></div>
@@ -328,6 +362,7 @@ function renderCal(v) {
   const l = lunar(calSel), md = mulddae(l && l.d, sea);
   const sd = new Date(calSel + 'T12:00:00+09:00');
   let tideHtml = `<div class="muted small">만조·간조 시각은 <b>오늘부터 7일</b>까지만 보여요 (바다 높이 예보). 달력의 물때는 음력으로 계산해 몇 달 뒤까지 볼 수 있어요.</div>`;
+  if ((!data || data.sea) && calSel >= t && new Date(calSel) - new Date(t) < 7 * 864e5) tideHtml = busy ? '<div class="muted small">⏳ 만조·간조 시각을 받는 중…</div>' : `<div class="muted small">만조·간조 시각을 받지 못했어요. 인터넷 연결을 확인해 주세요.</div>${RETRY}`;
   if (data && fdays.includes(calSel)) {
     const d = dayStats(data, calSel);
     if (d.tides.length) tideHtml = `<div class="tlist">${d.tides.map((x) => `<div class="${x.type === '만조' ? 'hi' : 'lo'}">${x.type === '만조' ? '🔵 만조' : '🟠 간조'} <b>${esc(x.time)}</b> <span>${x.h > 0 ? '+' : ''}${x.h.toFixed(2)}m</span></div>`).join('')}</div>${tideSvg(d)}`;
@@ -387,7 +422,7 @@ function loadLeaflet() {
   if (loadLeaflet.p) return loadLeaflet.p;
   loadLeaflet.p = new Promise((ok, no) => {
     const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'lib/leaflet.css'; document.head.appendChild(c);
-    const j = document.createElement('script'); j.src = 'lib/leaflet.js'; j.onload = ok; j.onerror = no; document.head.appendChild(j);
+    const j = document.createElement('script'); j.src = 'lib/leaflet.js'; j.onload = ok; j.onerror = (e) => { loadLeaflet.p = null; no(e); }; document.head.appendChild(j);
   });
   return loadLeaflet.p;
 }
@@ -397,7 +432,7 @@ async function initMap(sp) {
   if (btn) btn.onclick = () => {
     if (!navigator.geolocation) return toast('위치를 쓸 수 없는 기기예요');
     btn.textContent = '📍 위치를 찾는 중…';
-    navigator.geolocation.getCurrentPosition((pos) => { myPos = { lat: pos.coords.latitude, lon: pos.coords.longitude }; initMap(sp); const i = document.getElementById('mapinfo'); if (i && i.querySelector('[data-mypos]')) i.querySelector('[data-mypos]').remove(); },
+    navigator.geolocation.getCurrentPosition((pos) => { myPos = { lat: pos.coords.latitude, lon: pos.coords.longitude }; initMap(S.spot); const i = document.getElementById('mapinfo'); if (i && i.querySelector('[data-mypos]')) i.querySelector('[data-mypos]').remove(); },
       () => { btn.textContent = '📍 내 위치에서 화살표로 보기'; toast('위치 권한을 허용해 주세요'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
   };
   try { await loadLeaflet(); } catch (e) { box.innerHTML = '<div class="muted center" style="padding-top:80px">지도를 못 불러왔어요 (인터넷 확인)</div>'; return; }
@@ -553,7 +588,7 @@ function openPicker() {
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const lat = +pos.coords.latitude.toFixed(3), lon = +pos.coords.longitude.toFixed(3);
       out.innerHTML = '<div class="muted">📍 지역 이름을 찾는 중…</div>';
-      const name = await placeName(lat, lon);
+      const name = await Promise.race([placeName(lat, lon), new Promise((ok) => setTimeout(() => ok(''), 8000))]); // 이름이 늦으면 가까운 바다부터 보여 준다
       const near = SPOTS.map((s) => ({ s, km: kmTo({ lat, lon }, s) })).sort((a, b) => a.km - b.km).slice(0, 6);
       const me = { g: '내 위치', n: name ? `내 위치 (${name})` : '내 위치', lat, lon, sea: seaOf(lat, lon) };
       const inland = near[0].km > 12;
@@ -580,5 +615,6 @@ function openPicker() {
 document.querySelectorAll('.acts button').forEach((b) => (b.onclick = () => { S.act = b.dataset.act; save(); render(); }));
 $('#spotBtn').onclick = openPicker;
 $('#reload').onclick = () => refresh(true);
+$('#view').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) refresh(true); });
 render(); refresh();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
